@@ -703,7 +703,12 @@ MainWindow::MainWindow(bool has_broken_vulkan)
         renderer_status_button->setDisabled(true);
         renderer_status_button->setChecked(false);
     } else {
+#ifdef _WIN32
+        // Probe on a separate window so the driver cannot keep composing its surface here.
+        VkDeviceInfo::PopulateRecords(vk_device_records, nullptr);
+#else
         VkDeviceInfo::PopulateRecords(vk_device_records, this->window()->windowHandle());
+#endif
     }
 
     // On macOS, SDL video would pump AppKit events alongside Qt and disrupt native menus.
@@ -2311,6 +2316,9 @@ bool MainWindow::LoadROM(const QString& filename, Service::AM::FrontendAppletPar
         QtCommon::system->Load(*render_window, filename.toStdString(), params)};
 
     if (result != Core::SystemResultStatus::Success) {
+        // A failed boot can leave a Vulkan surface on the window behind the error dialog.
+        render_window->ReleaseRenderTarget();
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
         switch (result) {
         case Core::SystemResultStatus::ErrorMemoryAllocation:
             QMessageBox::critical(
