@@ -18,6 +18,8 @@
 /// without icons, so this returns a null icon unless Lichii Dark is active.
 [[nodiscard]] QIcon MenuIcon(const char* name);
 
+[[nodiscard]] bool RunningUnderGamescope();
+
 /**
  * Prompt the user for a profile ID. If there is only one valid profile, returns that profile.
  * @return The selected profile, or an std::nullopt if none were selected

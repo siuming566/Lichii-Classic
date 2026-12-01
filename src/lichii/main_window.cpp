@@ -1192,6 +1192,11 @@ void MainWindow::WebBrowserRequestExit() {
 }
 
 void MainWindow::InitializeWidgets() {
+    if (RunningUnderGamescope()) {
+        LOG_INFO(Frontend, "Running under Gamescope: performance overlay is off");
+        ui->action_Show_Performance_Overlay->setEnabled(false);
+    }
+
     render_window = new GRenderWindow(this, input_subsystem);
     render_window->hide();
 
@@ -4083,6 +4088,9 @@ bool MainWindow::ConfirmShutdownGame() {
 void MainWindow::OnLoadComplete() {
     loading_screen->OnLoadComplete();
 
+    if (RunningUnderGamescope()) {
+        return;
+    }
     perf_overlay = new PerformanceOverlay(this);
     perf_overlay->setVisible(ui->action_Show_Performance_Overlay->isChecked());
 
