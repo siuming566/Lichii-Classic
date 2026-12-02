@@ -367,7 +367,6 @@ jobs:
           ccache --zero-stats
           start=$(date +%s)
           targets="lichii lichii-cmd"
-          if [[ "${{ matrix.platform }}" == windows* ]]; then targets="$targets lichii-updater"; fi
           if [[ '${{ matrix.pgo }}' == 'true' ]]; then
             if cmake --build build/release --target $targets --parallel 2>&1 |
                 tee --output-error=warn "$RUNNER_TEMP/pgo-build.log"; then
