@@ -76,6 +76,7 @@
 #include "core/hle/service/sm/sm.h"
 #include "core/internal_network/local_redirect.h"
 #include "core/internal_network/network.h"
+#include "core/internal_network/network_interface.h"
 #include "core/loader/deconstructed_rom_directory.h"
 #include "core/loader/loader.h"
 #include "core/loader/nx.h"
@@ -919,7 +920,10 @@ SystemResultStatus System::Load(Frontend::EmuWindow& emu_window, const std::stri
     const auto result = impl->Load(*this, emu_window, filepath, params);
     if (result != SystemResultStatus::Success) {
         impl->game_online_play.reset();
-    } else if (Settings::OnlineSpeedLocked()) {
+        return result;
+    }
+    Network::LogSelectedNetworkInterface();
+    if (Settings::OnlineSpeedLocked()) {
         LOG_INFO(Core, "Speed locked to 100% for online play");
     }
     return result;

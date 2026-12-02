@@ -68,8 +68,15 @@ ConfigureNetwork::ConfigureNetwork(const Core::System& system_, QWidget* parent,
     : QWidget(parent), ui(std::make_unique<Ui::ConfigureNetwork>()), system{system_},
       per_game{per_game_} {
     ui->setupUi(this);
-    for (const auto& iface : Network::GetAvailableNetworkInterfaces())
-        ui->network_interface->addItem(QString::fromStdString(iface.name));
+    ui->network_interface->addItem(tr("Automatic"), QString{});
+    for (const auto& iface : Network::GetAvailableNetworkInterfaces()) {
+        const auto name = QString::fromStdString(iface.name);
+        if (ui->network_interface->findData(name) < 0) {
+            ui->network_interface->addItem(name, name);
+        }
+    }
+    connect(ui->network_interface, &QComboBox::activated, this,
+            [this] { network_interface_chosen = true; });
     ui->nextendo_status->setTextFormat(Qt::PlainText);
     ui->nextendo_status->setTextInteractionFlags(Qt::TextSelectableByMouse);
     ShowNextendoProfiles();
@@ -149,7 +156,10 @@ ConfigureNetwork::~ConfigureNetwork() {
 }
 
 void ConfigureNetwork::ApplyConfiguration() {
-    Settings::values.network_interface = ui->network_interface->currentText().toStdString();
+    if (network_interface_chosen) {
+        Settings::values.network_interface =
+            ui->network_interface->currentData().toString().toStdString();
+    }
     Settings::values.airplane_mode = ui->airplane_mode->isChecked();
     Settings::values.lan_play = ui->lan_play->isChecked();
     if (!per_game) {
@@ -195,7 +205,9 @@ void ConfigureNetwork::SetConfiguration() {
     const bool runtime_lock = !system.IsPoweredOn();
     auto const network_interface = Settings::values.network_interface.GetValue();
     auto const airplane_mode = Settings::values.airplane_mode.GetValue();
-    ui->network_interface->setCurrentText(QString::fromStdString(network_interface));
+    const auto adapter_index =
+        ui->network_interface->findData(QString::fromStdString(network_interface));
+    ui->network_interface->setCurrentIndex(adapter_index < 0 ? 0 : adapter_index);
     ui->network_interface->setEnabled(runtime_lock);
     ui->airplane_mode->setChecked(airplane_mode);
     ui->lan_play->setChecked(Settings::values.lan_play.GetValue());
