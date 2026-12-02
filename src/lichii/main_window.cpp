@@ -2783,6 +2783,7 @@ void MainWindow::BootGame(const QString& filename, Service::AM::FrontendAppletPa
     frame_gen_fps = 0.0;
     frame_gen_fps_timer.invalidate();
     refresh_button->setDisabled(true);
+    online_speed_was_locked = Settings::OnlineSpeedLocked();
     SetFPSSuffix();
 
     if (UISettings::values.hide_mouse || Settings::values.mouse_panning) {
@@ -6292,6 +6293,12 @@ void MainWindow::UpdateStatusBar() {
     if (QtCommon::emu_thread == nullptr || !QtCommon::system->IsPoweredOn()) {
         status_bar_update_timer.stop();
         return;
+    }
+
+    const bool speed_locked = Settings::OnlineSpeedLocked();
+    if (online_speed_was_locked != speed_locked) {
+        online_speed_was_locked = speed_locked;
+        SetFPSSuffix();
     }
 
     if (Settings::values.tas_enable)

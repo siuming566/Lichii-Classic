@@ -575,6 +575,7 @@ private:
         bool using_global;
     };
     std::optional<SessionSpeedLimit> speed_limit_before_hotkeys;
+    bool online_speed_was_locked = false;
 
     GRenderWindow* render_window = nullptr;
     GameList* game_list = nullptr;
