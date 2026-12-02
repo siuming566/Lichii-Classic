@@ -2254,6 +2254,15 @@ void MainWindow::OnSigInterruptNotifierActivated() {
 
     sig_interrupt_notifier->setEnabled(true);
 
+    if (close_confirmation) {
+        LOG_INFO(Frontend, "SIGTERM: accepting the open close confirmation");
+        close_confirmation->button(QMessageBox::Yes)->click();
+        return;
+    }
+    if (!close_pending) {
+        LOG_INFO(Frontend, "SIGTERM: closing without confirmation");
+    }
+    close_pending = true;
     emit SigInterrupt();
 }
 #endif // __unix__
@@ -5062,7 +5071,8 @@ void MainWindow::OnLoadAmiibo() {
 // TODO(crueter): does this need to be ported to QML?
 bool MainWindow::question(QWidget* parent, const QString& title, const QString& text,
                           QMessageBox::StandardButtons buttons,
-                          QMessageBox::StandardButton defaultButton) {
+                          QMessageBox::StandardButton defaultButton,
+                          QPointer<QMessageBox>* open_dialog) {
     QMessageBox* box_dialog = new QMessageBox(parent);
     box_dialog->setWindowTitle(title);
     box_dialog->setText(text);
@@ -5076,7 +5086,13 @@ bool MainWindow::question(QWidget* parent, const QString& title, const QString& 
                 QKeyEvent* event = new QKeyEvent(QEvent::KeyPress, key, Qt::NoModifier);
                 QCoreApplication::postEvent(box_dialog, event);
             });
-    int res = box_dialog->exec();
+    if (open_dialog) {
+        *open_dialog = box_dialog;
+    }
+    const int res = box_dialog->exec();
+    if (open_dialog) {
+        open_dialog->clear();
+    }
 
     controller_navigation->UnloadController();
     return res == QMessageBox::Yes;
@@ -6847,11 +6863,13 @@ bool MainWindow::ConfirmClose() {
         return true;
 
     const auto text = tr("Are you sure you want to close Lichii?");
-    return question(this, tr("Lichii"), text);
+    return question(this, tr("Lichii"), text, QMessageBox::Yes | QMessageBox::No,
+                    QMessageBox::NoButton, &close_confirmation);
 }
 
 void MainWindow::closeEvent(QCloseEvent* event) {
     if (!close_pending && !ConfirmClose()) {
+        close_pending = false;
         event->ignore();
         return;
     }

@@ -549,7 +549,8 @@ private:
     bool question(QWidget* parent, const QString& title, const QString& text,
                   QMessageBox::StandardButtons buttons =
                       QMessageBox::StandardButtons(QMessageBox::Yes | QMessageBox::No),
-                  QMessageBox::StandardButton defaultButton = QMessageBox::NoButton);
+                  QMessageBox::StandardButton defaultButton = QMessageBox::NoButton,
+                  QPointer<QMessageBox>* open_dialog = nullptr);
 
     std::unique_ptr<Ui::MainWindow> ui;
 
@@ -653,6 +654,7 @@ private:
     bool mod_store_open = false;
     QMetaObject::Connection startup_qlaunch_connection;
     bool close_pending = false;
+    QPointer<QMessageBox> close_confirmation;
     // The path to the game currently running
     QString current_game_path;
     // Whether a user was set on the command line (skips UserSelector if it's forced to show up)
