@@ -1,41 +1,7 @@
-name: release-binaries
+name: Classic Windows x64 PGO
 
 on:
   workflow_dispatch:
-    inputs:
-      publish_release:
-        description: Publish the binaries as a GitHub release
-        type: boolean
-        default: true
-      include_whats_new:
-        description: Include the staged What's New notes for this release
-        type: boolean
-        default: false
-      nsight_aftermath:
-        description: Build Windows with Nsight Aftermath GPU crash dumps (test builds only, no NVIDIA files shipped)
-        type: boolean
-        default: false
-  push:
-    branches:
-      - nx2-experimental
-    # A binary only changes when build inputs change; docs-only pushes skip the build.
-    paths:
-      - "src/**"
-      # Test-only changes cannot change a binary: the build configures with BUILD_TESTING=OFF and
-      # LICHII_TESTS=OFF below, so a push that only touches src/tests has nothing to rebuild.
-      - "!src/tests/**"
-      - "CMakeLists.txt"
-      - "CMakeModules/**"
-      - "externals/**"
-      - "dist/**"
-      - "tools/**"
-      - ".patch/**"
-      - "cpmfile.json"
-      - "*.profdata"
-      - ".github/workflows/release-binaries.yml"
-  # Refreshes nx2's compiler caches, which every branch's build restores (see docs/CI.md).
-  schedule:
-    - cron: "17 3 * * *"
 
 permissions:
   contents: read
@@ -46,66 +12,19 @@ permissions:
 env:
   PGO_LLVM_VERSION: "23"
 
-# A running build is never cancelled: it finishes and publishes. A push meanwhile queues one build;
-# a later push replaces it, so the newest commit builds as soon as the running one is done.
 concurrency:
   group: release-binaries-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  prepare-release:
-    name: Prepare release
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-      actions: read
-    outputs:
-      build: ${{ steps.nightly.outputs.build || 'true' }}
-    steps:
-      - name: Skip a nightly run for a commit nx2 already built
-        id: nightly
-        if: github.event_name == 'schedule'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          built=$(gh run list -R "$GITHUB_REPOSITORY" -w release-binaries.yml -b nx2 -s success -L 1 \
-            --json headSha --jq '.[0].headSha // ""')
-          echo "build=$([ "$built" = "$GITHUB_SHA" ] && echo false || echo true)" >> "$GITHUB_OUTPUT"
-
-      - name: Refuse to publish an Aftermath build
-        if: inputs.nsight_aftermath && inputs.publish_release
-        run: |
-          echo "nsight_aftermath builds are test builds; run them with publish_release=false"
-          exit 1
-
-      - name: Prepare release tag
-        if: github.event_name == 'push' || inputs.publish_release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          tag="build-${GITHUB_RUN_NUMBER}"
-          if tag_sha=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/$tag" --jq '.object.sha' 2>/dev/null); then
-            if [ "$tag_sha" != "$GITHUB_SHA" ]; then
-              echo "Release tag $tag points to $tag_sha instead of $GITHUB_SHA"
-              exit 1
-            fi
-          else
-            gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-              -f "ref=refs/tags/$tag" -f "sha=$GITHUB_SHA"
-          fi
-
   build:
     name: ${{ matrix.platform }} binary
-    needs: prepare-release
-    if: needs.prepare-release.outputs.build == 'true'
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
       actions: write
     env:
-      LICHII_USE_PENDING_RELEASE_NOTES: ${{ inputs.publish_release && inputs.include_whats_new && 'ON' || 'OFF' }}
+      LICHII_USE_PENDING_RELEASE_NOTES: "OFF"
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_MAXSIZE: 3000M
       CCACHE_COMPILERCHECK: content
@@ -113,27 +32,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: linux-x86_64
-            runner: ubuntu-24.04
-          # Linux x86-64 PGO builds the same programs with clang against the repo's
-          # eglantine.profdata. Eden's profile (Eden-CI/PGO) comes from Switch 1 games: with it Mario
-          # Kart World ran at about half the speed of the normal build, with eglantine.profdata at
-          # about the same speed. Both Windows builds are clang-cl with ThinLTO; windows-x86_64-pgo
-          # adds lichii-windows.profdata, an MSVC-ABI profile trained on Ocarina of Time (see
-          # docs/CI.md). MSVC still builds for development.
-          - platform: linux-x86_64-pgo
-            runner: ubuntu-24.04
-            pgo: true
-          - platform: windows-x86_64
-            runner: windows-2022
           - platform: windows-x86_64-pgo
             runner: windows-2022
             pgo: true
             profile: lichii-windows.profdata
-          - platform: linux-aarch64
-            runner: ubuntu-24.04-arm
-          - platform: macos-arm64
-            runner: macos-15
 
     steps:
       - name: Check out source
@@ -315,26 +217,6 @@ jobs:
         shell: pwsh
         run: glslangValidator --version
 
-      # Only the SDK's headers are kept: the tracker loads GFSDK_Aftermath_Lib.x64.dll at run time,
-      # so the tester supplies his own copy and the artifact holds no NVIDIA files.
-      - name: Fetch Nsight Aftermath SDK headers
-        if: startsWith(matrix.platform, 'windows') && inputs.nsight_aftermath
-        shell: pwsh
-        run: |
-          $zip = Join-Path $env:RUNNER_TEMP 'aftermath-sdk.zip'
-          Invoke-WebRequest -OutFile $zip https://developer.nvidia.com/downloads/assets/tools/secure/nsight-aftermath-sdk/2026_3_0/windows_x64/NVIDIA_Nsight_Aftermath_SDK_2026.3.0.26197-windows_x64.zip
-          $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
-          if ($hash -ne 'e38136a60110199559b7365d3ea4ec0cb5588dc2b0f593877d864e0299659a3f') {
-            throw "Nsight Aftermath SDK hash $hash does not match the pinned release"
-          }
-          $extracted = Join-Path $env:RUNNER_TEMP 'aftermath-sdk-zip'
-          Expand-Archive $zip -DestinationPath $extracted
-          $sdk = Join-Path $env:RUNNER_TEMP 'aftermath-sdk'
-          New-Item -ItemType Directory -Force $sdk | Out-Null
-          Move-Item (Join-Path $extracted 'include') $sdk
-          Remove-Item -Recurse -Force $extracted, $zip
-          "NSIGHT_AFTERMATH_SDK=$($sdk -replace '\\', '/')" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
-
       - name: Restore CPM downloads
         id: cpm-cache
         uses: actions/cache/restore@v5
@@ -377,8 +259,8 @@ jobs:
             -DLICHII_USE_BUNDLED_SDL3=ON
             -DVulkanHeaders_FORCE_BUNDLED=ON
             -DVulkanUtilityLibraries_FORCE_BUNDLED=ON
-            -DENABLE_UPDATE_CHECKER=ON
-            -DLICHII_BUILD_TAG=build-${{ github.run_number }}
+            -DENABLE_UPDATE_CHECKER=OFF
+            -DLICHII_BUILD_TAG=classic-${{ github.run_number }}
             "-DLICHII_USE_PENDING_RELEASE_NOTES=$LICHII_USE_PENDING_RELEASE_NOTES"
             -DLICHII_BUILD_PLATFORM=${{ matrix.platform }}
             -DUSE_DISCORD_PRESENCE=OFF
@@ -416,11 +298,7 @@ jobs:
           # module's native code, so a link only recompiles the modules that changed. One build's
           # entries take 1.3 GB.
           lto_cache="/lldltocache:$(cygpath -m "$PWD/.lto-cache") /lldltocachepolicy:cache_size_bytes=1500m"
-          aftermath=()
-          if [ '${{ inputs.nsight_aftermath }}' = true ]; then
-            aftermath=(-DENABLE_NSIGHT_AFTERMATH=ON)
-          fi
-          cmake -S . -B build/release -G Ninja "${aftermath[@]}" \
+          cmake -S . -B build/release -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DBUILD_TESTING=OFF \
             -DLICHII_TESTS=OFF \
@@ -431,8 +309,8 @@ jobs:
             -DENABLE_FLYHIGH=ON \
             -DENABLE_QT_TRANSLATION=ON \
             -DLICHII_USE_BUNDLED_SDL3=ON \
-            -DENABLE_UPDATE_CHECKER=ON \
-            -DLICHII_BUILD_TAG=build-${{ github.run_number }} \
+            -DENABLE_UPDATE_CHECKER=OFF \
+            -DLICHII_BUILD_TAG=classic-${{ github.run_number }} \
             "-DLICHII_USE_PENDING_RELEASE_NOTES=$LICHII_USE_PENDING_RELEASE_NOTES" \
             -DLICHII_BUILD_PLATFORM=${{ matrix.platform }} \
             -DUSE_DISCORD_PRESENCE=OFF \
@@ -464,8 +342,8 @@ jobs:
             "-DOPENSSL_ROOT_DIR=$(brew --prefix openssl)" \
             -DVulkanHeaders_FORCE_BUNDLED=ON \
             -DVulkanUtilityLibraries_FORCE_BUNDLED=ON \
-            -DENABLE_UPDATE_CHECKER=ON \
-            -DLICHII_BUILD_TAG=build-${{ github.run_number }} \
+            -DENABLE_UPDATE_CHECKER=OFF \
+            -DLICHII_BUILD_TAG=classic-${{ github.run_number }} \
             "-DLICHII_USE_PENDING_RELEASE_NOTES=$LICHII_USE_PENDING_RELEASE_NOTES" \
             -DLICHII_BUILD_PLATFORM=${{ matrix.platform }} \
             -DUSE_DISCORD_PRESENCE=OFF \
@@ -656,6 +534,7 @@ jobs:
           New-Item -ItemType Directory -Force build/release/symbols | Out-Null
           Move-Item build/release/bin/*.pdb build/release/symbols/
           windeployqt --release --no-translations build/release/bin/lichii.exe
+          Copy-Item LICENSE.txt, LICENSES build/release/bin/ -Recurse -Force
           if (Get-ChildItem -Recurse build/release/bin -Filter 'GFSDK_*') {
             throw 'build/release/bin holds Nsight Aftermath files, which must not ship'
           }
@@ -744,7 +623,7 @@ jobs:
         if: startsWith(matrix.platform, 'windows')
         uses: actions/upload-artifact@v7
         with:
-          name: lichii-${{ matrix.platform }}${{ inputs.nsight_aftermath && '-aftermath' || '' }}-${{ github.sha }}
+          name: lichii-${{ matrix.platform }}-${{ github.sha }}
           path: build/release/bin/
           if-no-files-found: error
           retention-days: 7
@@ -753,170 +632,7 @@ jobs:
         if: startsWith(matrix.platform, 'windows')
         uses: actions/upload-artifact@v7
         with:
-          name: symbols-${{ matrix.platform }}${{ inputs.nsight_aftermath && '-aftermath' || '' }}-${{ github.sha }}
+          name: symbols-${{ matrix.platform }}-${{ github.sha }}
           path: build/release/symbols/
           if-no-files-found: error
           retention-days: 90
-
-      # Both Linux files go in one artifact: the tar.gz and the AppImage.
-      - name: Upload Linux binary
-        if: startsWith(matrix.platform, 'linux')
-        uses: actions/upload-artifact@v7
-        with:
-          name: lichii-${{ matrix.platform }}-${{ github.sha }}
-          path: |
-            lichii-${{ github.sha }}-${{ matrix.platform }}.tar.gz
-            lichii-${{ github.sha }}-${{ matrix.platform }}.AppImage
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 7
-
-      # Zipped with ditto beforehand: the bundle's framework symlinks don't survive artifact zipping.
-      - name: Upload macOS app
-        if: startsWith(matrix.platform, 'macos')
-        uses: actions/upload-artifact@v7
-        with:
-          name: lichii-${{ matrix.platform }}-${{ github.sha }}
-          path: |
-            lichii-${{ github.sha }}-${{ matrix.platform }}.zip
-            lichii-${{ github.sha }}-${{ matrix.platform }}.dmg
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 7
-
-  # Publishes every binary as a GitHub pre-release once every platform built: on pushes to
-  # nx2-experimental, and on manual runs unless "Publish the binaries as a GitHub release" is
-  # unticked.
-  release:
-    name: Publish release
-    needs: build
-    if: github.event_name == 'push' || inputs.publish_release
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - name: Download binaries
-        uses: actions/download-artifact@v7
-        with:
-          pattern: lichii-*-${{ github.sha }}
-          path: artifacts
-
-      - name: Package release files
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir dist
-          # Asset names drop the commit sha: the release tag already identifies the build, and
-          # stable names let the notes table link to them.
-          strip_sha() { sed "s/-${GITHUB_SHA}//" <<< "$1"; }
-          for artifact in artifacts/*/; do
-            name=$(basename "$artifact")
-            if compgen -G "$artifact*.AppImage" > /dev/null; then
-              # Linux: ship the AppImage and the tar.gz as they are.
-              for file in "$artifact"*.AppImage "$artifact"*.tar.gz; do
-                cp "$file" "dist/$(strip_sha "$(basename "$file")")"
-              done
-            elif compgen -G "$artifact*.zip" > /dev/null; then
-              for file in "$artifact"*.zip "$artifact"*.dmg; do
-                [[ -e "$file" ]] && cp "$file" "dist/$(strip_sha "$(basename "$file")")"
-              done
-            else
-              (cd "$artifact" && zip -qr "${GITHUB_WORKSPACE}/dist/$(strip_sha "$name").zip" .)
-            fi
-          done
-          ls -la dist
-
-      - name: Create release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          tag_sha=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/build-${GITHUB_RUN_NUMBER}" --jq '.object.sha')
-          if [ "$tag_sha" != "$GITHUB_SHA" ]; then
-            echo "Release tag build-${GITHUB_RUN_NUMBER} points to $tag_sha instead of $GITHUB_SHA"
-            exit 1
-          fi
-          tag="build-${GITHUB_RUN_NUMBER}"
-          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}"
-
-          link() { [[ -e "dist/$2" ]] && echo "[$1](${base}/$2)" || true; }
-          appimage_tar() {
-            local appimage tar
-            appimage=$(link AppImage "$1.AppImage")
-            tar=$(link tar.gz "$1.tar.gz")
-            echo "${appimage}${appimage:+${tar:+ · }}${tar}"
-          }
-          has_pgo=$(compgen -G 'dist/*-pgo.*' || true)
-          row() {
-            [[ -z "$2$3" ]] && return 0
-            if [[ -n "$has_pgo" ]]; then echo "| $1 | $2 | $3 | $4 |"; else echo "| $1 | $2 | $4 |"; fi
-          }
-          table() {
-            local rows
-            rows=$(cat)
-            [[ -z "$rows" ]] && return 0
-            if [[ -n "$has_pgo" ]]; then
-              printf '| Build Type | Standard | PGO (Recommended) | Notes |\n| --- | --- | --- | --- |\n'
-            else
-              printf '| Build Type | Standard | Notes |\n| --- | --- | --- |\n'
-            fi
-            echo "$rows"
-          }
-          pgo_note=""
-          if [[ -n "$has_pgo" ]]; then
-            pgo_note="The PGO builds are the same programs compiled with profile-guided optimization. Linux uses clang with Eglantine's profile; Windows uses clang-cl and ThinLTO with a profile trained in Lichii on Ocarina of Time, so other games gain less. Prefer them when your CPU supports it."
-          fi
-
-          cat > notes.md <<EOF
-          Automatic build of \`${GITHUB_REF_NAME}\` at ${GITHUB_SHA}.
-
-          ## Linux
-
-          Linux packages come as an AppImage and a tar.gz. Both are self-contained and need glibc 2.39 or newer (Ubuntu 24.04, Fedora 40, Debian 13, Arch). The tar.gz holds the same files unpacked, for systems without FUSE: extract it and run \`lichii/lichii\`.
-
-          Linux ARM64 now ships only the standard build. If you use ARM64 PGO, the in-app updater in build 116 or newer offers the standard package of the same type. If no update appears on an older build, download the standard ARM64 package below.
-
-          $({
-            row amd64 "$(appimage_tar lichii-linux-x86_64)" "$(appimage_tar lichii-linux-x86_64-pgo)" "Make the AppImage executable (\`chmod +x\`) and run it"
-            row "ARM (aarch64)" "$(appimage_tar lichii-linux-aarch64)" "" ""
-          } | table)
-
-          ## Windows
-
-          Windows packages are in-place zip files: extract and run \`lichii.exe\`, or \`eden-cli.exe\` from a terminal.
-
-          $({
-            row "amd64 / x86_64" "$(link zip lichii-windows-x86_64.zip)" "$(link "PGO zip" lichii-windows-x86_64-pgo.zip)" "Both built with clang-cl and ThinLTO; the PGO zip adds a profile trained on Ocarina of Time"
-          } | table)
-
-          ## macOS
-
-          $(row "arm64 (Apple Silicon)" "$(link zip lichii-macos-arm64.zip)" "" "macOS 15 or newer. Not notarized: right-click and choose Open the first time, or run \`xattr -dr com.apple.quarantine lichii.app\`. \`eden-cli\` is inside the app, in \`Contents/MacOS\`" | table)
-
-          ${pgo_note}
-          EOF
-
-          gh release create "${tag}" dist/* \
-            --repo "${GITHUB_REPOSITORY}" \
-            --verify-tag \
-            --prerelease \
-            --title "Lichii ${GITHUB_REF_NAME} build ${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7})" \
-            --notes-file notes.md
-
-      # LICHII_BUILD_TAG is baked into every binary as build-<run number>, and the update checker
-      # compares release tags against it. A release whose tag or title names another run would be
-      # skipped or offered wrongly, so fail the run instead of leaving it published.
-      - name: Verify the release tag matches the run number
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          expected="build-${GITHUB_RUN_NUMBER}"
-          published_tag=$(gh release view "$expected" --repo "${GITHUB_REPOSITORY}" --json tagName --jq '.tagName')
-          published_title=$(gh release view "$expected" --repo "${GITHUB_REPOSITORY}" --json name --jq '.name')
-          if [ "$published_tag" != "$expected" ] || [[ "$published_title" != *" build ${GITHUB_RUN_NUMBER} ("* ]]; then
-            echo "Release is tagged '$published_tag' and titled '$published_title', expected tag $expected and a title naming build ${GITHUB_RUN_NUMBER}"
-            exit 1
-          fi

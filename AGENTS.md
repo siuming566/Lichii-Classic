@@ -4,6 +4,14 @@ See `docs/Coding.md` for technical coding guidance.
 
 Keep comments to a reasonable level. Do not overexplain or add/remove comments from unrelated parts of the codebase.
 
+## Lichii Classic maintenance
+
+- Keep the classic Qt interface, existing functionality, and settings compatibility. The baseline is upstream Lichii commit `3358ee420321a25310f7b575cb7847711b8189eb`, the parent of the Spotlight redesign.
+- Use the `upstream` remote for zortos293/Lichii. For Classic, replace the merge-first guidance below with a review of upstream diffs and dependencies, followed by selective backports of compatible non-UI fixes on a topic branch. Record each upstream PR or commit and the reason for accepting or deferring it.
+- Keep the baseline free of emulator changes until the Windows x64 PGO artifact builds successfully and the owner verifies the classic interface and gameplay in Zelda and Mario Kart World against build 410 PGO.
+- Run the Classic Windows x64 PGO workflow in GitHub Actions and attach its run and source commit to each validation result. Use an isolated local test profile with copied saves.
+- Preserve upstream licensing and attribution. Keep game files, firmware, keys, personal saves and proprietary graphics runtime DLLs out of Git and CI artifacts.
+
 ## Game bug reports
 
 Users report game bugs with Lichii logs (`eden_log.txt`, `eden_log.txt.old`). Each `Booting game: <program id>` line starts a session; the build is on the first line (`Lichii Version: ... | nx2-<sha>`). Known program ids:
