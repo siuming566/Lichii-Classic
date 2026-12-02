@@ -1701,7 +1701,7 @@ void MainWindow::InitializeHotkeys() {
     connect_shortcut(QStringLiteral("Audio Volume Up"), &MainWindow::OnIncreaseVolume);
 
     connect_shortcut(QStringLiteral("Toggle Framerate Limit"), [this] {
-        if (!emulation_running) {
+        if (!emulation_running || Settings::OnlineSpeedLocked()) {
             return;
         }
         RememberSpeedLimitBeforeHotkey();
@@ -1710,7 +1710,7 @@ void MainWindow::InitializeHotkeys() {
     });
 
     connect_shortcut(QStringLiteral("Toggle Turbo Speed"), [this] {
-        if (!emulation_running) {
+        if (!emulation_running || Settings::OnlineSpeedLocked()) {
             return;
         }
         RememberSpeedLimitBeforeHotkey();
@@ -1719,7 +1719,7 @@ void MainWindow::InitializeHotkeys() {
     });
 
     connect_shortcut(QStringLiteral("Toggle Slow Speed"), [this] {
-        if (!emulation_running) {
+        if (!emulation_running || Settings::OnlineSpeedLocked()) {
             return;
         }
         RememberSpeedLimitBeforeHotkey();
@@ -6371,7 +6371,7 @@ void MainWindow::UpdateStatusBar() {
     res_scale_label->setText(
         tr("Scale: %1x", "%1 is the resolution scaling factor").arg(res_scale));
 
-    if (Settings::values.use_speed_limit.GetValue()) {
+    if (Settings::SpeedLimitEnabled()) {
         emu_speed_label->setText(tr("Speed: %1% / %2%")
                                      .arg(results.emulation_speed * 100.0, 0, 'f', 0)
                                      .arg(Settings::SpeedLimit()));
@@ -6746,7 +6746,9 @@ void MainWindow::SetFirmwareVersion() {
 }
 
 void MainWindow::SetFPSSuffix() {
-    switch (Settings::values.current_speed_mode.GetValue()) {
+    const auto mode = Settings::OnlineSpeedLocked() ? Settings::SpeedMode::Standard
+                                                    : Settings::values.current_speed_mode.GetValue();
+    switch (mode) {
     case Settings::SpeedMode::Slow:
         m_fpsSuffix = tr("Slow");
         break;
@@ -6754,7 +6756,7 @@ void MainWindow::SetFPSSuffix() {
         m_fpsSuffix = tr("Turbo");
         break;
     case Settings::SpeedMode::Standard:
-        const bool limited = Settings::values.use_speed_limit.GetValue();
+        const bool limited = Settings::SpeedLimitEnabled();
         m_fpsSuffix = limited ? QString{} : tr("Unlocked");
         break;
     }
