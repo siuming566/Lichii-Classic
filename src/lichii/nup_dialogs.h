@@ -58,12 +58,15 @@ class NupMetadataDialog : public QDialog {
     Q_OBJECT
 public:
     NupMetadataDialog(const std::filesystem::path& source, const std::filesystem::path& archive,
-                      u64 needed_bytes, u64 available_bytes, QWidget* parent = nullptr);
+                      u64 needed_bytes, u64 available_bytes, QWidget* parent,
+                      FileSys::Nup::Metadata detected, bool allow_source_deletion,
+                      const QStringList& add_ons);
     ~NupMetadataDialog() override;
 
     // Empty fields keep what the dump supplies.
     FileSys::Nup::Metadata Metadata() const;
     bool DeleteSources() const;
+    bool IncludePackage(size_t index) const;
     // What the summary shows: the name entered and the icon that will be stored.
     QString DisplayName() const;
     QPixmap CurrentIcon() const;
@@ -88,6 +91,7 @@ private:
     QRadioButton* version_manual;
     QLineEdit* version_edit;
     QCheckBox* low_storage;
+    std::vector<QCheckBox*> packages;
 };
 
 // Edits the default-language metadata of an existing NUP in place.
