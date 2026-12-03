@@ -188,6 +188,7 @@ static FileSys::VirtualFile VfsDirectoryCreateFileWrapper(const FileSys::Virtual
 
 #include "core/file_sys/card_image.h"
 #include "core/file_sys/common_funcs.h"
+#include "core/file_sys/nup_convert.h"
 #include "core/file_sys/nup_writer.h"
 #include "core/file_sys/registered_cache.h"
 #include "core/file_sys/romfs.h"
@@ -5314,12 +5315,15 @@ void MainWindow::OnGameListConvertToNup(const std::string& game_path) {
     if (nup_running)
         return;
 
-    const auto root =
-        FileSys::Nup::DumpRootFromMain(std::filesystem::path{Common::FS::ToU8String(game_path)});
-    if (!root)
-        return;
+    const auto path = std::filesystem::path{Common::FS::ToU8String(game_path)};
+    const auto root = FileSys::Nup::DumpRootFromMain(path);
     const QString convert_title = tr("Convert to NUP");
-    const auto archive = FileSys::Nup::DefaultArchivePath(*root);
+    auto archive = path;
+    if (root) {
+        archive = FileSys::Nup::DefaultArchivePath(*root);
+    } else {
+        archive.replace_extension(".nup");
+    }
     if (std::filesystem::exists(archive)) {
         QMessageBox::information(this, convert_title,
                                  tr("The target archive already exists:\n%1")
@@ -5327,7 +5331,28 @@ void MainWindow::OnGameListConvertToNup(const std::string& game_path) {
         return;
     }
 
-    const bool resume = FileSys::Nup::HasResumableJournal(archive);
+    std::optional<FileSys::Nup::GameSource> source;
+    if (!root) {
+        const auto file = QtCommon::vfs->OpenFile(game_path, FileSys::OpenMode::Read);
+        const auto loader = Loader::GetLoader(*QtCommon::system, file);
+        u64 program_id{};
+        if (!loader || loader->ReadProgramId(program_id) != Loader::ResultStatus::Success ||
+            program_id == 0) {
+            QMessageBox::warning(this, convert_title, tr("This game cannot be read."));
+            return;
+        }
+        std::string error;
+        QApplication::setOverrideCursor(Qt::WaitCursor);
+        source = FileSys::Nup::ReadGameSource(QtCommon::system->GetContentProvider(),
+                                               QtCommon::provider.get(), file, program_id, &error);
+        QApplication::restoreOverrideCursor();
+        if (!source) {
+            QMessageBox::warning(this, convert_title, QString::fromStdString(error));
+            return;
+        }
+    }
+
+    const bool resume = root && FileSys::Nup::HasResumableJournal(archive);
     bool delete_sources = resume;
     FileSys::Nup::Metadata metadata;
     QString progress_title;
@@ -5338,8 +5363,8 @@ void MainWindow::OnGameListConvertToNup(const std::string& game_path) {
                                   QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes)
             return;
     } else {
-        u64 needed{};
-        {
+        u64 needed = source ? FileSys::Nup::ConvertSpaceNeeded(*source) : 0;
+        if (root) {
             std::error_code ec;
             for (std::filesystem::recursive_directory_iterator it(*root, ec), end;
                  !ec && it != end; it.increment(ec)) {
@@ -5349,9 +5374,29 @@ void MainWindow::OnGameListConvertToNup(const std::string& game_path) {
         }
         std::error_code space_error;
         const auto space = std::filesystem::space(archive.parent_path(), space_error);
-        NupMetadataDialog dialog(*root, archive, needed, space_error ? 0 : space.available, this);
+        QStringList add_ons;
+        if (source) {
+            for (size_t index = 1; index < source->packages.size(); ++index) {
+                const auto& package = source->packages[index];
+                if (package.kind == FileSys::Nup::SourceKind::Update) {
+                    add_ons.append(tr("Update (v%1)").arg(package.version));
+                } else {
+                    add_ons.append(tr("DLC (%1)").arg(QString::number(package.title_id, 16)));
+                }
+            }
+        }
+        NupMetadataDialog dialog(root.value_or(path), archive, needed,
+                                 space_error ? 0 : space.available, this,
+                                 source ? source->metadata : FileSys::Nup::ProbeMetadata(*root),
+                                 root.has_value(), add_ons);
         if (dialog.exec() != QDialog::Accepted)
             return;
+        if (source) {
+            size_t index = 0;
+            std::erase_if(source->packages, [&dialog, &index](const auto&) {
+                return !dialog.IncludePackage(index++);
+            });
+        }
         delete_sources = dialog.DeleteSources();
         metadata = dialog.Metadata();
         progress_title = dialog.DisplayName();
@@ -5373,8 +5418,8 @@ void MainWindow::OnGameListConvertToNup(const std::string& game_path) {
 
     const auto cancel = nup_cancel;
     auto last_update = std::make_shared<std::chrono::steady_clock::time_point>();
-    nup_watcher.setFuture(QtConcurrent::run([this, root = *root, archive, delete_sources, metadata,
-                                                  cancel, last_update] {
+    nup_watcher.setFuture(QtConcurrent::run([this, root, source = std::move(source), archive,
+                                                  delete_sources, metadata, cancel, last_update] {
         std::string error;
         const auto on_progress = [this, last_update](
                                      const FileSys::Nup::PackProgress& progress) {
@@ -5391,12 +5436,20 @@ void MainWindow::OnGameListConvertToNup(const std::string& game_path) {
                     },
                     Qt::QueuedConnection);
         };
-        const auto result = FileSys::Nup::PackDump(
-            root, archive, {.delete_sources = delete_sources, .metadata = metadata}, on_progress,
-            cancel.get(), &error);
+        const FileSys::Nup::PackOptions options{.delete_sources = delete_sources,
+                                               .metadata = metadata};
+        const auto result = source ? FileSys::Nup::ConvertToNup(
+                                         *source, archive, options,
+                                         [&](FileSys::Nup::ConvertStep,
+                                             const FileSys::Nup::PackProgress& progress) {
+                                             on_progress(progress);
+                                         },
+                                         cancel.get(), &error)
+                                   : FileSys::Nup::PackDump(*root, archive, options, on_progress,
+                                                            cancel.get(), &error);
         QMetaObject::invokeMethod(
             this,
-            [this, result, delete_sources, error] {
+            [this, result, delete_sources, error, package = source.has_value()] {
                 nup_running = false;
                 nup_source_path.clear();
                 game_list->SetNupConversionRunning(false);
@@ -5410,10 +5463,10 @@ void MainWindow::OnGameListConvertToNup(const std::string& game_path) {
                 case FileSys::Nup::PackResult::Success:
                     QMessageBox::information(
                         this, tr("Conversion Complete"),
-                        delete_sources ? tr("The NUP was created and the loose folder was "
-                                            "removed.")
-                                       : tr("The NUP was created. You can delete the loose "
-                                            "folder if you no longer need it."));
+                        package ? tr("The NUP archive was created.")
+                        : delete_sources ? tr("The NUP was created and the loose folder was removed.")
+                                         : tr("The NUP was created. You can delete the loose "
+                                              "folder if you no longer need it."));
                     OnGameListRefresh();
                     break;
                 case FileSys::Nup::PackResult::Cancelled:

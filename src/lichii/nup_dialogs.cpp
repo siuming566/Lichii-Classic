@@ -26,6 +26,8 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QRadioButton>
+#include <QScrollArea>
+#include <QStringList>
 #include <QStyle>
 #include <QToolButton>
 #include <QUrl>
@@ -230,8 +232,10 @@ void IconDropZone::leaveEvent(QEvent*) {
 
 NupMetadataDialog::NupMetadataDialog(const std::filesystem::path& source,
                                      const std::filesystem::path& archive, u64 needed_bytes,
-                                     u64 available_bytes, QWidget* parent)
-    : QDialog(parent), detected(FileSys::Nup::ProbeMetadata(source)) {
+                                     u64 available_bytes, QWidget* parent,
+                                     FileSys::Nup::Metadata detected_, bool allow_source_deletion,
+                                     const QStringList& add_ons)
+    : QDialog(parent), detected(std::move(detected_)) {
     setWindowTitle(tr("Convert to NUP"));
     setMinimumWidth(520);
 
@@ -270,7 +274,7 @@ NupMetadataDialog::NupMetadataDialog(const std::filesystem::path& source,
 
     version_auto = new QRadioButton;
     if (detected.display_version.empty()) {
-        version_auto->setText(tr("Auto-detect (nothing found in the dump)"));
+        version_auto->setText(tr("Auto-detect (no version found)"));
     } else {
         version_auto->setText(tr("Auto-detect: %1 (from %2)")
                                   .arg(QString::fromStdString(detected.display_version),
@@ -334,7 +338,24 @@ NupMetadataDialog::NupMetadataDialog(const std::filesystem::path& source,
     layout->addWidget(separator);
     layout->addWidget(paths);
     layout->addWidget(space);
+    if (!add_ons.isEmpty()) {
+        auto* contents = new QScrollArea;
+        contents->setWidgetResizable(true);
+        contents->setMaximumHeight(140);
+        auto* choices = new QWidget;
+        auto* choices_layout = new QVBoxLayout(choices);
+        choices_layout->addWidget(new QLabel(tr("The base game is always included.")));
+        for (const auto& label : add_ons) {
+            auto* choice = new QCheckBox(label);
+            choice->setChecked(true);
+            choices_layout->addWidget(choice);
+            packages.push_back(choice);
+        }
+        contents->setWidget(choices);
+        layout->addWidget(contents);
+    }
     layout->addWidget(low_storage);
+    low_storage->setVisible(allow_source_deletion);
     layout->addSpacing(4);
     layout->addWidget(buttons);
 
@@ -365,6 +386,10 @@ FileSys::Nup::Metadata NupMetadataDialog::Metadata() const {
 
 bool NupMetadataDialog::DeleteSources() const {
     return low_storage->isChecked();
+}
+
+bool NupMetadataDialog::IncludePackage(size_t index) const {
+    return index == 0 || packages.at(index - 1)->isChecked();
 }
 
 QString NupMetadataDialog::DisplayName() const {

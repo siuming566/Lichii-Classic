@@ -844,7 +844,9 @@ void GameList::AddGamePopup(QMenu& context_menu, u64 program_id, const std::stri
     QAction* verify_integrity = context_menu.addAction(tr("Verify Integrity"));
     QAction* copy_tid = context_menu.addAction(tr("Copy Title ID to Clipboard"));
     QAction* convert_nup = nullptr;
-    if (is_loose_dump) {
+    const auto extension = QFileInfo(QString::fromStdString(path)).suffix().toLower();
+    if (is_loose_dump || extension == QStringLiteral("nsp") ||
+        extension == QStringLiteral("xci") || extension == QStringLiteral("nca")) {
         convert_nup = context_menu.addAction(tr("Convert to NUP..."));
         convert_nup->setEnabled(!nup_conversion_running);
     }
