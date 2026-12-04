@@ -5,6 +5,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 -->
 
+<h2 align="center">⚠️ Lichii-Classic is an unofficial fork of Lichii, preserving the original Qt interface, functionality and settings while keeping up with upstream emulation improvements. ⚠️</h2>
+
 <h2 align="center">⚠️ Lichii has no official website ⚠️</h2>
 
 > [!CAUTION]
