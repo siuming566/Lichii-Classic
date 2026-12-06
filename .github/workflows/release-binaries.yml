@@ -290,6 +290,9 @@ jobs:
           set -euo pipefail
           flags="-DWIN32 -D_WINDOWS -DNOMINMAX -flto=thin"
           if [ -n '${{ matrix.profile }}' ]; then
+            root=$(cygpath -m "$PWD")
+            strip_n=$(( $(printf '%s' "$root" | tr -cd / | wc -c) + 1 ))
+            flags+=" -fmacro-prefix-map=$root/= -mllvm -static-func-strip-dirname-prefix=$strip_n"
             flags+=" -fprofile-use=$(cygpath -m "$PWD/${{ matrix.profile }}")"
             flags+=" -Wno-error=profile-instr-out-of-date -Wno-error=profile-instr-unprofiled"
             flags+=" -Wno-error=backend-plugin"
