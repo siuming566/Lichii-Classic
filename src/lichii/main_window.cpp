@@ -5856,7 +5856,8 @@ void MainWindow::OnGameListEditNupMetadata(const std::string& game_path) {
 
     const auto cancel = nup_cancel;
     auto last_update = std::make_shared<std::chrono::steady_clock::time_point>();
-    nup_watcher.setFuture(QtConcurrent::run([this, archive, edit, cancel, last_update] {
+    nup_watcher.setFuture(
+        QtConcurrent::run([this, archive, edit, cancel, last_update, readers = QtCommon::vfs] {
         std::string error;
         const auto on_progress = [this,
                                   last_update](const FileSys::Nup::PackProgress& progress) {
@@ -5875,8 +5876,8 @@ void MainWindow::OnGameListEditNupMetadata(const std::string& game_path) {
                 },
                 Qt::QueuedConnection);
         };
-        const auto result =
-            FileSys::Nup::EditNupMetadata(archive, edit, &error, cancel.get(), on_progress);
+        const auto result = FileSys::Nup::EditNupMetadata(archive, edit, &error, cancel.get(),
+                                                          on_progress, readers.get());
         QMetaObject::invokeMethod(
             this,
             [this, result, error] {
