@@ -18,7 +18,6 @@
 #include <QObject>
 #include <QPainter>
 #include <QPainterPath>
-#include <QRegularExpression>
 #include <QStandardItem>
 #include <QString>
 
@@ -138,16 +137,18 @@ public:
     static constexpr int FileTypeRole = SortRole + 4;
     /// True when the picture comes from the game or its custom artwork, not the default art.
     static constexpr int HasIconRole = SortRole + 5;
+    static constexpr int VersionRole = SortRole + 6;
 
     GameListItemPath() = default;
     GameListItemPath(const QString& game_path, const std::vector<u8>& picture_data,
                      const QString& game_name, const QString& game_type, u64 program_id,
-                     u64 play_time, const QString& patch_versions) {
+                     u64 play_time, const QString& version) {
         setData(type(), TypeRole);
         setData(game_path, FullPathRole);
         setData(game_name, TitleRole);
         setData(qulonglong(program_id), ProgramIdRole);
         setData(game_type, FileTypeRole);
+        setData(version, VersionRole);
 
         const auto readable_play_time =
             play_time > 0 ? QObject::tr("Play Time: %1")
@@ -155,18 +156,11 @@ public:
                                     PlayTime::PlayTimeManager::GetReadablePlayTime(play_time)))
                           : QObject::tr("Never Played");
 
-        const auto enabled_update = [patch_versions]() -> QString {
-            const QStringList lines = patch_versions.split(QLatin1Char('\n'));
-            const QRegularExpression regex{QStringLiteral(R"(^Update \(([0-9\.]+)\))")};
-            for (const QString& line : std::as_const(lines)) {
-                const auto match = regex.match(line);
-                if (match.hasMatch() && match.hasCaptured(1))
-                    return QObject::tr("Version: %1").arg(match.captured(1));
-            }
-            return QObject::tr("Version: 1.0.0");
-        }();
-
-        const auto tooltip = QStringLiteral("%1\n%2").arg(readable_play_time, enabled_update);
+        const auto tooltip =
+            version.isEmpty()
+                ? readable_play_time
+                : QStringLiteral("%1\n%2").arg(readable_play_time,
+                                               QObject::tr("Version: %1").arg(version));
 
         setData(tooltip, Qt::ToolTipRole);
 

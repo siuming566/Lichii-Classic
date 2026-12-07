@@ -286,6 +286,7 @@ QString FormatPatchNameVersions(const FileSys::PatchManager& patch_manager,
 QList<QStandardItem*> MakeGameListEntry(const std::string& path, const std::string& name,
                                         const std::size_t size, const std::vector<u8>& icon,
                                         Loader::AppLoader& loader, u64 program_id,
+                                        Core::System& system,
                                         const PlayTime::PlayTimeManager& play_time_manager,
                                         const FileSys::PatchManager& patch,
                                         GameListPatchCache& patch_cache) {
@@ -297,15 +298,11 @@ QList<QStandardItem*> MakeGameListEntry(const std::string& path, const std::stri
             return FormatPatchNameVersions(patch, loader, loader.IsRomFSUpdatable());
         });
 
-    std::string version;
-    // An NX tree snapshot, like a NUP, is already the updated game: no patch manager update.
-    if ((file_type == Loader::FileType::NUP ||
-         (file_type == Loader::FileType::NX && !loader.IsRomFSUpdatable())) &&
-        loader.ReadDisplayVersion(version) == Loader::ResultStatus::Success && !version.empty()) {
+    if (const auto version = loader.ReadContainerUpdateVersion(); version && !version->empty()) {
         if (!patch_versions.isEmpty()) {
             patch_versions += QLatin1Char('\n');
         }
-        patch_versions += QStringLiteral("Update (%1)").arg(QString::fromStdString(version));
+        patch_versions += QStringLiteral("Update (%1)").arg(QString::fromStdString(*version));
     }
 
     u64 play_time = play_time_manager.GetPlayTime(program_id);
@@ -316,7 +313,8 @@ QList<QStandardItem*> MakeGameListEntry(const std::string& path, const std::stri
     return QList<QStandardItem*>{
         new GameListItemPath(FormatGameName(path), custom_artwork.empty() ? icon : custom_artwork,
                              QString::fromStdString(custom_title.empty() ? name : custom_title),
-                             file_type_string, program_id, play_time, patch_versions),
+                             file_type_string, program_id, play_time,
+                             QString::fromStdString(loader.ReadBootVersion(system))),
         new GameListItem(file_type_string),
         new GameListItemSize(size),
         new GameListItemPlayTime(play_time),
@@ -433,7 +431,7 @@ void GameListWorker::AddTitlesToGameList(GameListDir* parent_dir, GameListItemTy
         }
 
         auto entry = MakeGameListEntry(file->GetFullPath(), name, file->GetSize(), icon, *loader,
-                                       program_id, play_time_manager, patch, patch_cache);
+                                       program_id, system, play_time_manager, patch, patch_cache);
         auto pending = std::make_shared<PendingRow>(std::move(entry));
         RecordEvent([=](GameListModel* model) { model->AddEntry(pending->Release(), parent_dir); });
     }
@@ -561,7 +559,7 @@ void GameListWorker::ScanFileSystem(ScanTarget target, const std::vector<std::fi
                 const u64 size = loose_dump ? 0 : Common::FS::GetSize(physical_name);
 
                 auto entry = MakeGameListEntry(physical_name, name, size, icon, *app_loader, id,
-                                               play_time_manager, patch, patch_cache);
+                                               system, play_time_manager, patch, patch_cache);
 
                 if (loose_dump) {
                     entry[GameListModel::COLUMN_SIZE]->setText(tr("Calculating..."));

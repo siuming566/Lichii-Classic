@@ -540,8 +540,9 @@ void ConfigurePerGame::LoadConfiguration() {
         title_id != 0 ? tr("Name shown in the library. Clear it to use the game's own name.")
                       : QString{});
 
+    ui->display_version->setText(loader ? QString::fromStdString(loader->ReadBootVersion(system))
+                                        : QString{});
     if (!is_nup_file && control.first != nullptr) {
-        ui->display_version->setText(QString::fromStdString(control.first->GetVersionString()));
         ui->display_name->setText(QString::fromStdString(control.first->GetApplicationName()));
         ui->display_developer->setText(QString::fromStdString(control.first->GetDeveloperName()));
     } else if (loader != nullptr) {
@@ -556,13 +557,6 @@ void ConfigurePerGame::LoadConfiguration() {
         std::string developer;
         if (loader->ReadDeveloper(developer) == Loader::ResultStatus::Success) {
             ui->display_developer->setText(QString::fromStdString(developer));
-        }
-        std::string version;
-        if (loader->ReadDisplayVersion(version) == Loader::ResultStatus::Success &&
-            !version.empty()) {
-            ui->display_version->setText(QString::fromStdString(version));
-        } else {
-            ui->display_version->setText(QStringLiteral("1.0.0"));
         }
     }
     original_title = ui->display_name->text().simplified().toStdString();
