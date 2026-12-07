@@ -234,6 +234,11 @@ Common::UUID ConfigureNetwork::NextendoProfile() const {
                      : nextendo_profiles[static_cast<std::size_t>(index)].uuid;
 }
 
+QString ConfigureNetwork::ClockOverrideNote() {
+    return tr("Nextendo uses the Normal CPU clock and turns off Sync core speed, even offline. "
+              "Turn Nextendo off and restart the game to use your clock settings.");
+}
+
 void ConfigureNetwork::ShowNextendoProfiles() {
     const Common::UUID shown = nextendo_profiles.empty()
                                    ? Service::Account::Nextendo::CurrentProfile(system)
@@ -397,6 +402,9 @@ void ConfigureNetwork::UpdateNextendoStatus(const QString& error, bool signed_in
                          "online at a time.")
                           .arg(shared.join(QStringLiteral(", ")));
         }
+    }
+    if (ui->nextendo_enabled->isChecked()) {
+        status += QLatin1Char(' ') + ClockOverrideNote();
     }
     ui->nextendo_status->setText(status);
     ui->nextendo_sync_profile->setEnabled(account && ui->nextendo_enabled->isChecked());

@@ -19,11 +19,13 @@
 #include <QSignalBlocker>
 #include <QSpinBox>
 
+#include "common/nextendo.h"
 #include "common/settings.h"
 #include "core/core.h"
 #include "qt_common/qt_compat.h"
 #include "ui_configure_system.h"
 #include "lichii/configuration/configuration_shared.h"
+#include "lichii/configuration/configure_network.h"
 #include "lichii/configuration/configure_system.h"
 #include "lichii/configuration/shared_widget.h"
 
@@ -207,6 +209,12 @@ void ConfigureSystem::Setup(const ConfigurationShared::Builder& builder) {
             widget_rtc = widget;
             checkbox_rtc = widget->checkbox;
             date_rtc = widget->date_time_edit;
+        }
+
+        if ((setting->Id() == Settings::values.cpu_clock.Id() ||
+             setting->Id() == Settings::values.sync_core_speed.Id()) &&
+            Common::Nextendo::OnlinePlayActive()) {
+            widget->setToolTip(ConfigureNetwork::ClockOverrideNote());
         }
 
         switch (setting->GetCategory()) {
