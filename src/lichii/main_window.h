@@ -401,6 +401,7 @@ private slots:
     void OnMenuLoadFolder();
     void IncrementInstallProgress();
     void OnMenuInstallToNAND();
+    void InstallFilesToNAND(u64 program_id);
     void OnMenuRecentFile();
     void OnConfigure();
     void OnConfigureTas();
