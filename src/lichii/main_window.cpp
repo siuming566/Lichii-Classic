@@ -3960,6 +3960,7 @@ void MainWindow::InstallFilesToNAND(u64 program_id) {
     QStringList new_files{};         // Newly installed files that do not yet exist in the NAND
     QStringList overwritten_files{}; // Files that overwrote those existing in the NAND
     QStringList failed_files{};      // Files that failed to install due to errors
+    QStringList partial_files{};     // Files whose titles installed only in part
     bool detected_base_install{};    // Whether a base game was attempted to be installed
 
     ui->action_Install_File_NAND->setEnabled(false);
@@ -4021,6 +4022,9 @@ void MainWindow::InstallFilesToNAND(u64 program_id) {
             failed_files.append(QFileInfo(file).fileName());
             detected_base_install = true;
             break;
+        case ContentManager::InstallResult::PartialFailure:
+            partial_files.append(QFileInfo(file).fileName());
+            break;
         }
 
         --remaining;
@@ -4041,13 +4045,22 @@ void MainWindow::InstallFilesToNAND(u64 program_id) {
         (overwritten_files.isEmpty()
              ? QString{}
              : tr("%n file(s) were overwritten\n", "", overwritten_files.size())) +
+        (partial_files.isEmpty()
+             ? QString{}
+             : tr("%n file(s) were partly installed\n", "", partial_files.size())) +
         (failed_files.isEmpty() ? QString{}
                                 : tr("%n file(s) failed to install\n", "", failed_files.size()));
 
-    QMessageBox::information(this, tr("Install Results"), install_results);
-    Common::FS::RemoveDirRecursively(Common::FS::GetEdenPath(Common::FS::EdenPath::CacheDir) /
-                                     "game_list");
-    game_list->PopulateAsync(UISettings::values.game_dirs);
+    if (failed_files.isEmpty() && partial_files.isEmpty()) {
+        QMessageBox::information(this, tr("Install Results"), install_results);
+    } else {
+        QMessageBox::warning(this, tr("Install Results"), install_results);
+    }
+    if (!new_files.isEmpty() || !overwritten_files.isEmpty() || !partial_files.isEmpty()) {
+        Common::FS::RemoveDirRecursively(Common::FS::GetEdenPath(Common::FS::EdenPath::CacheDir) /
+                                         "game_list");
+        game_list->PopulateAsync(UISettings::values.game_dirs);
+    }
     ui->action_Install_File_NAND->setEnabled(true);
 }
 
