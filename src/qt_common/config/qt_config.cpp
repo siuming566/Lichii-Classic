@@ -320,6 +320,11 @@ void QtConfig::ReadUIValues() {
     UISettings::values.theme = ReadStringSetting(
         std::string("theme"),
         std::string(UISettings::themes[static_cast<size_t>(UISettings::default_theme)].second));
+    if (UISettings::values.theme == "lichii") {
+        UISettings::values.theme = "colorful_dark";
+    } else if (UISettings::values.theme == "lichii_light") {
+        UISettings::values.theme = "colorful";
+    }
 
     ReadUIGamelistValues();
     ReadUILayoutValues();
