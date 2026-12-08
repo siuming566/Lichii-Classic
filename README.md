@@ -5,7 +5,18 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 -->
 
-<h2 align="center">⚠️ Lichii-Classic is an unofficial fork of Lichii, preserving the original Qt interface, functionality and settings while keeping up with upstream emulation improvements. ⚠️</h2>
+<h2 align="center">⚠️ Lichii-Classic is a fork of Lichii, preserving the original Qt interface, functionality and settings while keeping up with upstream emulation improvements. ⚠️</h2>
+
+## About Lichii-Classic
+
+**Lichii-Classic** is a fork of Lichii for users who prefer the familiar Qt desktop interface, while continuing to incorporate upstream core, rendering and compatibility improvements.
+
+- **Classic desktop interface:** Retains the original game list, menus, tabbed configuration and per-game properties dialogs, themes and status bar.
+- **Side-by-side installation:** Available as `lichii-classic.exe` on Windows, allowing it to coexist with the official `lichii.exe` in the same folder.
+
+| Global Configuration | Per-Game Properties |
+| :---: | :---: |
+| ![Classic Lichii Configuration](dist/branding/classic_config.jpg) | ![Classic Per-Game Properties](dist/branding/classic_properties.jpg) |
 
 <h2 align="center">⚠️ Lichii has no official website ⚠️</h2>
 
