@@ -2,6 +2,12 @@ name: Classic Windows x64 PGO
 
 on:
   workflow_dispatch:
+    inputs:
+      build_tag:
+        description: 'Title-bar build tag (e.g. classic-build-596); defaults to classic-<run_number>'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -260,7 +266,7 @@ jobs:
             -DVulkanHeaders_FORCE_BUNDLED=ON
             -DVulkanUtilityLibraries_FORCE_BUNDLED=ON
             -DENABLE_UPDATE_CHECKER=OFF
-            -DLICHII_BUILD_TAG=classic-${{ github.run_number }}
+            -DLICHII_BUILD_TAG=${{ inputs.build_tag || format('classic-{0}', github.run_number) }}
             "-DLICHII_USE_PENDING_RELEASE_NOTES=$LICHII_USE_PENDING_RELEASE_NOTES"
             -DLICHII_BUILD_PLATFORM=${{ matrix.platform }}
             -DUSE_DISCORD_PRESENCE=OFF
@@ -313,7 +319,7 @@ jobs:
             -DENABLE_QT_TRANSLATION=ON \
             -DLICHII_USE_BUNDLED_SDL3=ON \
             -DENABLE_UPDATE_CHECKER=OFF \
-            -DLICHII_BUILD_TAG=classic-${{ github.run_number }} \
+            -DLICHII_BUILD_TAG=${{ inputs.build_tag || format('classic-{0}', github.run_number) }} \
             "-DLICHII_USE_PENDING_RELEASE_NOTES=$LICHII_USE_PENDING_RELEASE_NOTES" \
             -DLICHII_BUILD_PLATFORM=${{ matrix.platform }} \
             -DUSE_DISCORD_PRESENCE=OFF \
@@ -347,7 +353,7 @@ jobs:
             -DVulkanHeaders_FORCE_BUNDLED=ON \
             -DVulkanUtilityLibraries_FORCE_BUNDLED=ON \
             -DENABLE_UPDATE_CHECKER=OFF \
-            -DLICHII_BUILD_TAG=classic-${{ github.run_number }} \
+            -DLICHII_BUILD_TAG=${{ inputs.build_tag || format('classic-{0}', github.run_number) }} \
             "-DLICHII_USE_PENDING_RELEASE_NOTES=$LICHII_USE_PENDING_RELEASE_NOTES" \
             -DLICHII_BUILD_PLATFORM=${{ matrix.platform }} \
             -DUSE_DISCORD_PRESENCE=OFF \
