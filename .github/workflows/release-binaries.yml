@@ -360,7 +360,7 @@ jobs:
             -DUSE_CCACHE=ON
 
       - name: Save CPM downloads
-        if: github.ref == 'refs/heads/nx2' && steps.cpm-cache.outputs.cache-hit != 'true'
+        if: (github.ref == 'refs/heads/latest' || startsWith(github.ref, 'refs/heads/catch-up/') || startsWith(github.ref, 'refs/heads/backport/')) && steps.cpm-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
         with:
           path: .cache/cpm
@@ -404,7 +404,7 @@ jobs:
           du -sh .ccache .lto-cache 2> /dev/null || true
 
       - name: Save compiler objects
-        if: github.ref == 'refs/heads/nx2' && !cancelled() && steps.compiler-cache.outcome == 'success'
+        if: (github.ref == 'refs/heads/latest' || startsWith(github.ref, 'refs/heads/catch-up/') || startsWith(github.ref, 'refs/heads/backport/')) && !cancelled() && steps.compiler-cache.outcome == 'success'
         uses: actions/cache/save@v5
         with:
           path: |
@@ -413,7 +413,7 @@ jobs:
           key: ${{ steps.compiler-cache.outputs.cache-primary-key }}
 
       - name: Delete superseded caches
-        if: github.ref == 'refs/heads/nx2' && !cancelled()
+        if: (github.ref == 'refs/heads/latest' || startsWith(github.ref, 'refs/heads/catch-up/') || startsWith(github.ref, 'refs/heads/backport/')) && !cancelled()
         continue-on-error: true
         shell: bash
         # The platform is spelled out rather than passed as PLATFORM: Windows variable names ignore
