@@ -235,8 +235,9 @@ Common::UUID ConfigureNetwork::NextendoProfile() const {
 }
 
 QString ConfigureNetwork::ClockOverrideNote() {
-    return tr("Nextendo uses the Normal CPU clock and turns off Sync core speed, even offline. "
-              "Turn Nextendo off and restart the game to use your clock settings.");
+    return tr("In games Nextendo supports, it uses the Normal CPU clock and turns off Sync core "
+              "speed, even offline. Turn Nextendo off and restart the game to use your clock "
+              "settings.");
 }
 
 void ConfigureNetwork::ShowNextendoProfiles() {
