@@ -23,6 +23,7 @@
 #include "common/settings.h"
 #include "core/core.h"
 #include "core/file_sys/card_image.h"
+#include "core/file_sys/common_funcs.h"
 #include "core/file_sys/content_archive.h"
 #include "core/file_sys/control_metadata.h"
 #include "core/file_sys/fs_filesystem.h"
@@ -406,10 +407,14 @@ void GameListWorker::AddTitlesToGameList(GameListDir* parent_dir, GameListItemTy
         if (slot == ContentProviderUnionSlot::FrontendManual) {
             continue;
         }
+        if (!IsBaseApplicationTitleID(game.title_id)) {
+            continue;
+        }
 
         const auto file = cache.GetEntryUnparsed(game.title_id, game.type);
         std::unique_ptr<Loader::AppLoader> loader = Loader::GetLoader(system, file);
-        if (!loader) {
+        if (!loader || loader->GetFileType() == Loader::FileType::Error ||
+            loader->GetFileType() == Loader::FileType::Unknown) {
             continue;
         }
 
@@ -418,7 +423,7 @@ void GameListWorker::AddTitlesToGameList(GameListDir* parent_dir, GameListItemTy
         u64 program_id = 0;
         const auto result = loader->ReadProgramId(program_id);
 
-        if (result != Loader::ResultStatus::Success) {
+        if (result != Loader::ResultStatus::Success || !IsBaseApplicationTitleID(program_id)) {
             continue;
         }
 
@@ -460,7 +465,8 @@ void GameListWorker::ScanFileSystem(ScanTarget target, const std::vector<std::fi
         if (target == ScanTarget::PopulateGameList &&
             (file_type == Loader::FileType::XCI || file_type == Loader::FileType::XCZ ||
              file_type == Loader::FileType::NSP || file_type == Loader::FileType::NSZ ||
-             file_type == Loader::FileType::NUP || file_type == Loader::FileType::NX) &&
+             file_type == Loader::FileType::NUP || file_type == Loader::FileType::NX ||
+             file_type == Loader::FileType::NCA || file_type == Loader::FileType::NAX) &&
             !Loader::IsBootableGameContainer(file, file_type)) {
             // Update- and DLC-only containers stay hidden. One whose programs cannot be
             // decrypted is listed so the player sees that keys are missing.
@@ -469,7 +475,8 @@ void GameListWorker::ScanFileSystem(ScanTarget target, const std::vector<std::fi
             if (!Loader::IsMissingKeyStatus(status)) {
                 if (status != Loader::ResultStatus::Success &&
                     status != Loader::ResultStatus::ErrorNSPMissingProgramNCA &&
-                    status != Loader::ResultStatus::ErrorMissingBKTRBaseRomFS) {
+                    status != Loader::ResultStatus::ErrorMissingBKTRBaseRomFS &&
+                    status != Loader::ResultStatus::ErrorNCANotProgram) {
                     LOG_WARNING(Frontend, "Not listing {}: {}", physical_name, reason);
                 }
                 return;
@@ -503,7 +510,8 @@ void GameListWorker::ScanFileSystem(ScanTarget target, const std::vector<std::fi
         const auto res2 = loader->ReadProgramId(program_id);
 
         if (target == ScanTarget::FillManualContentProvider) {
-            if (res2 == Loader::ResultStatus::Success && file_type == Loader::FileType::NCA) {
+            if (res2 == Loader::ResultStatus::Success && file_type == Loader::FileType::NCA &&
+                FileSys::IsBaseApplicationTitleID(program_id)) {
                 provider->AddEntry(FileSys::TitleType::Application,
                                    FileSys::GetCRTypeFromNCAType(FileSys::NCA{file}.GetType()),
                                    program_id, file);
@@ -525,10 +533,7 @@ void GameListWorker::ScanFileSystem(ScanTarget target, const std::vector<std::fi
             const bool title_container =
                 file_type == Loader::FileType::XCI || file_type == Loader::FileType::XCZ ||
                 file_type == Loader::FileType::NSP || file_type == Loader::FileType::NSZ;
-            const bool can_forward =
-                (!title_container || !program_ids.empty()) &&
-                (file_type != Loader::FileType::NCA ||
-                 Loader::AppLoader_NCA::IdentifyType(file) == Loader::FileType::NCA);
+            const bool can_forward = !title_container || !program_ids.empty();
             const auto addEntry = [this, physical_name, can_forward,
                                    parent_dir](std::unique_ptr<Loader::AppLoader>& app_loader,
                                                const u64 id) {
@@ -537,23 +542,38 @@ void GameListWorker::ScanFileSystem(ScanTarget target, const std::vector<std::fi
 
                 std::string name = " ";
                 const auto res3 = app_loader->ReadTitle(name);
-                if ((res3 != Loader::ResultStatus::Success || name.empty() || name == " ") &&
-                    IsExtractedNCAMain(physical_name)) {
-                    if (const QString loose = LooseExeFSName(physical_name); !loose.isEmpty()) {
-                        name = loose.toStdString();
-                    }
-                }
-                if ((res3 != Loader::ResultStatus::Success || name.empty() || name == " ") &&
-                    (app_loader->GetFileType() == Loader::FileType::NX ||
-                     app_loader->GetFileType() == Loader::FileType::NUP)) {
-                    // A dump without control data has no title: show the file name.
-                    name = QFileInfo(QString::fromStdString(physical_name))
-                               .completeBaseName()
-                               .toStdString();
-                }
-
                 const FileSys::PatchManager patch{id, system.GetFileSystemController(),
                                                   system.GetContentProvider()};
+                const auto app_file_type = app_loader->GetFileType();
+                if ((app_file_type == Loader::FileType::NCA ||
+                     app_file_type == Loader::FileType::NAX) &&
+                    id != 0 &&
+                    (res3 != Loader::ResultStatus::Success || name.empty() || name == " " ||
+                     icon.empty())) {
+                    const auto [nacp, icon_file] = patch.GetControlMetadata();
+                    if (nacp && (res3 != Loader::ResultStatus::Success || name.empty() ||
+                                 name == " ")) {
+                        name = nacp->GetApplicationName();
+                    }
+                    if (icon_file && icon.empty()) {
+                        icon = icon_file->ReadAllBytes();
+                    }
+                }
+                if (name.empty() || name == " ") {
+                    if (IsExtractedNCAMain(physical_name)) {
+                        if (const QString loose = LooseExeFSName(physical_name); !loose.isEmpty()) {
+                            name = loose.toStdString();
+                        }
+                    } else if (app_file_type == Loader::FileType::NX ||
+                               app_file_type == Loader::FileType::NUP ||
+                               app_file_type == Loader::FileType::NCA ||
+                               app_file_type == Loader::FileType::NAX) {
+                        // A dump without control data has no title: show the file name.
+                        name = QFileInfo(QString::fromStdString(physical_name))
+                                   .completeBaseName()
+                                   .toStdString();
+                    }
+                }
 
                 const bool loose_dump = IsExtractedNCAMain(physical_name);
                 const u64 size = loose_dump ? 0 : Common::FS::GetSize(physical_name);
