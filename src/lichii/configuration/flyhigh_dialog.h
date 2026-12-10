@@ -25,4 +25,8 @@ private:
     QComboBox* multiplier;
     QSpinBox* target_rate;
     QCheckBox* protect_hud;
+    QCheckBox* precise_motion;
+#ifdef _WIN32
+    QCheckBox* gpu_priority;
+#endif
 };

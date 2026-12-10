@@ -53,6 +53,21 @@ FlyHighDialog::FlyHighDialog(QWidget* parent) : QDialog(parent) {
     protect_hud->setToolTip(tr("Pixels that have not changed for several frames, such as a HUD, "
                                "are shown as they are instead of being interpolated."));
     form->addRow(QString{}, protect_hud);
+
+    precise_motion = new QCheckBox(tr("Precise motion"), this);
+    precise_motion->setChecked(Settings::values.frame_gen_flyhigh_precise_motion.GetValue());
+    precise_motion->setToolTip(tr("Refines fast motion above 1280 px wide on 800 lines instead of "
+                                  "400. Costs more GPU time per pair."));
+    form->addRow(QString{}, precise_motion);
+
+#ifdef _WIN32
+    gpu_priority = new QCheckBox(tr("GPU priority"), this);
+    gpu_priority->setChecked(Settings::values.frame_gen_flyhigh_gpu_priority.GetValue());
+    gpu_priority->setToolTip(tr("Windows only: Lichii's GPU work goes ahead of other programs', so "
+                                "the generated frames reach the screen in time. Needs no "
+                                "administrator rights."));
+    form->addRow(QString{}, gpu_priority);
+#endif
     layout->addLayout(form);
 
     QDialogButtonBox* buttons = new QDialogButtonBox(this);
@@ -67,6 +82,10 @@ void FlyHighDialog::Apply() {
     Settings::values.frame_gen_multiplier.SetValue(multiplier->currentData().toUInt());
     Settings::values.frame_gen_target_rate.SetValue(static_cast<u32>(target_rate->value()));
     Settings::values.frame_gen_flyhigh_protect_hud.SetValue(protect_hud->isChecked());
+    Settings::values.frame_gen_flyhigh_precise_motion.SetValue(precise_motion->isChecked());
+#ifdef _WIN32
+    Settings::values.frame_gen_flyhigh_gpu_priority.SetValue(gpu_priority->isChecked());
+#endif
     Settings::values.frame_gen_type.SetValue(Settings::FrameGenType::FlyHigh);
     Settings::values.frame_gen.SetValue(true);
     OfferFlyHighModel(parentWidget());
