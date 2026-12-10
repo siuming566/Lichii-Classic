@@ -291,6 +291,7 @@ if (WIN32)
 else()
     set_target_properties(lichii PROPERTIES OUTPUT_NAME "lichii")
 endif()
+set_target_properties(lichii PROPERTIES AUTOGEN_ORIGIN_DEPENDS OFF)
 target_compile_definitions(lichii PRIVATE
     LICHII_USE_PENDING_RELEASE_NOTES=$<BOOL:${LICHII_USE_PENDING_RELEASE_NOTES}>)
 
@@ -330,6 +331,10 @@ endif()
 
 file(GLOB_RECURSE ICONS ${PROJECT_SOURCE_DIR}/dist/icons/*)
 file(GLOB_RECURSE THEMES ${PROJECT_SOURCE_DIR}/dist/qt_themes/*)
+# Only .qrc files in icons/themes need Qt autogen (AUTORCC); skip scanning 1,200+ static assets.
+set(_lichii_static_assets ${ICONS} ${THEMES})
+list(FILTER _lichii_static_assets EXCLUDE REGEX "\\.qrc$")
+set_source_files_properties(${_lichii_static_assets} PROPERTIES SKIP_AUTOGEN ON)
 
 if (ENABLE_UPDATE_CHECKER)
     target_compile_definitions(lichii PUBLIC ENABLE_UPDATE_CHECKER)
