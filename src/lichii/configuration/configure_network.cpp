@@ -77,36 +77,11 @@ ConfigureNetwork::ConfigureNetwork(const Core::System& system_, QWidget* parent,
     }
     connect(ui->network_interface, &QComboBox::activated, this,
             [this] { network_interface_chosen = true; });
-    ui->nextendo_status->setTextFormat(Qt::PlainText);
-    ui->nextendo_status->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    ShowNextendoProfiles();
-    RetranslateUI();
-    this->SetConfiguration();
-
-    ui->nextendo_group->setVisible(!per_game);
+    ui->nextendo_group->hide();
     // Global settings: per-game configuration doesn't offer them.
     ui->redirect_group->setVisible(!per_game);
-    if (!per_game) {
-        RenewNextendoToken();
-        if (!ui->nextendo_friends->isHidden()) {
-            RunFriendsRequest(Common::Nextendo::RefreshFriends);
-        }
-    }
-
-    connect(ui->nextendo_profile, &QComboBox::currentIndexChanged, this,
-            &ConfigureNetwork::SwitchNextendoProfile);
-    connect(ui->nextendo_enabled, &QCheckBox::toggled, this, [this](bool enabled) {
-        if (enabled) {
-            ui->airplane_mode->setChecked(false);
-        }
-        if (nextendo_signing_in) {
-            return;
-        }
-        UpdateNextendoStatus();
-        if (!ui->nextendo_friends->isHidden()) {
-            RunFriendsRequest(Common::Nextendo::RefreshFriends);
-        }
-    });
+    RetranslateUI();
+    this->SetConfiguration();
     connect(ui->redirect_ca_browse, &QPushButton::clicked, this, [this] {
         const QString path = QFileDialog::getOpenFileName(
             this, tr("Select the CA certificate"), QFileInfo(ui->redirect_ca->text()).dir().path(),
@@ -114,40 +89,6 @@ ConfigureNetwork::ConfigureNetwork(const Core::System& system_, QWidget* parent,
         if (!path.isEmpty()) {
             ui->redirect_ca->setText(QDir::toNativeSeparators(path));
         }
-    });
-    connect(ui->nextendo_sign_in, &QPushButton::clicked, this, &ConfigureNetwork::SignInToNextendo);
-    connect(ui->nextendo_friend_list, &QListWidget::itemSelectionChanged, this,
-            &ConfigureNetwork::UpdateNextendoFriendButtons);
-    connect(ui->nextendo_accept, &QPushButton::clicked, this,
-            [this] { AnswerNextendoFriend(Common::Nextendo::FriendAction::Accept); });
-    connect(ui->nextendo_decline, &QPushButton::clicked, this,
-            [this] { AnswerNextendoFriend(Common::Nextendo::FriendAction::Decline); });
-    connect(ui->nextendo_remove, &QPushButton::clicked, this,
-            [this] { AnswerNextendoFriend(Common::Nextendo::FriendAction::Remove); });
-    connect(ui->nextendo_add, &QPushButton::clicked, this, [this] {
-        const std::string code = ui->nextendo_add_code->text().trimmed().toStdString();
-        if (code.empty()) {
-            return;
-        }
-        RunFriendsRequest(
-            [code](const std::string& client_id, const Common::UUID& profile) {
-                return ThenRefresh(client_id, profile,
-                                   Common::Nextendo::AddFriend(client_id, profile, code));
-            },
-            tr("Friend request sent."));
-    });
-    connect(ui->nextendo_sign_out, &QPushButton::clicked, this, [this] {
-        const Common::UUID profile = NextendoProfile();
-        const auto account = Common::Nextendo::LoadAccount(profile);
-        Common::Nextendo::ClearAccount(profile);
-        if (account && !account->refresh_token.empty()) {
-            void(QtConcurrent::run([client_id = NextendoClientId(ui->nextendo_client_id->text()),
-                                    token = account->refresh_token] {
-                Common::Nextendo::RevokeToken(client_id, token);
-            }));
-        }
-        nextendo_online.reset();
-        UpdateNextendoStatus();
     });
 }
 
@@ -164,10 +105,8 @@ void ConfigureNetwork::ApplyConfiguration() {
     Settings::values.lan_play = ui->lan_play->isChecked();
     if (!per_game) {
         if (!system.IsPoweredOn()) {
-            Settings::values.nextendo_enabled = ui->nextendo_enabled->isChecked();
+            Settings::values.nextendo_enabled = false;
         }
-        Settings::values.nextendo_sync_profile = ui->nextendo_sync_profile->isChecked();
-        Settings::values.nextendo_client_id = NextendoClientId(ui->nextendo_client_id->text());
         Settings::values.online_service_redirect = ui->online_service_redirect->isChecked();
         Settings::values.online_redirect_hosts = ui->redirect_hosts->text().trimmed().toStdString();
         Settings::values.online_redirect_server =
@@ -178,11 +117,6 @@ void ConfigureNetwork::ApplyConfiguration() {
 }
 
 void ConfigureNetwork::showEvent(QShowEvent* event) {
-    const Common::UUID shown = NextendoProfile();
-    ShowNextendoProfiles();
-    if (!per_game && NextendoProfile() != shown) {
-        SwitchNextendoProfile();
-    }
     QWidget::showEvent(event);
 }
 
@@ -220,12 +154,8 @@ void ConfigureNetwork::SetConfiguration() {
     ui->redirect_loopback_only->setChecked(
         Settings::values.online_redirect_loopback_only.GetValue());
     ui->redirect_group->setEnabled(runtime_lock);
-    ui->nextendo_enabled->setChecked(Common::Nextendo::OnlinePlayActive());
-    ui->nextendo_enabled->setEnabled(runtime_lock);
-    ui->nextendo_sync_profile->setChecked(Settings::values.nextendo_sync_profile.GetValue());
-    ui->nextendo_client_id->setText(
-        QString::fromStdString(Settings::values.nextendo_client_id.GetValue()));
-    UpdateNextendoStatus();
+    ui->nextendo_enabled->setChecked(false);
+    ui->nextendo_enabled->setEnabled(false);
 }
 
 Common::UUID ConfigureNetwork::NextendoProfile() const {
