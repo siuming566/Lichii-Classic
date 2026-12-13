@@ -6,6 +6,7 @@
 #include <memory>
 #include <QDialog>
 
+class QCheckBox;
 class QGroupBox;
 class QSpinBox;
 
@@ -47,4 +48,7 @@ private:
     std::array<int, NUM_PLAYERS> controller_callback_key;
 
     Core::HID::HIDCore& hid_core;
+#ifdef HAVE_RENHDRUM
+    QCheckBox* checkbox_renhdrum{};
+#endif
 };

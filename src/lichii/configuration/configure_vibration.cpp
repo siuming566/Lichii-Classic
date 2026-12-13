@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include <QCheckBox>
 #include "common/settings.h"
 #include "hid_core/frontend/emulated_controller.h"
 #include "hid_core/hid_core.h"
@@ -51,12 +52,25 @@ ConfigureVibration::ConfigureVibration(QWidget* parent, Core::HID::HIDCore& hid_
     connect(ui->checkBoxTriggerRumble, &QCheckBox::toggled, ui->spinTriggerRumble,
             &QSpinBox::setEnabled);
 
+#ifdef HAVE_RENHDRUM
+    checkbox_renhdrum = new QCheckBox(tr("HD rumble (RenHDrum)"), ui->vibrationSettingsGroup);
+    checkbox_renhdrum->setToolTip(tr("RenHDrum drives DualSense haptics over USB or Bluetooth. "
+                                     "Use only one wired DualSense. Switch 2 Pro HD rumble, Xbox "
+                                     "One S motor translation and Steam Controller (2026) grips are "
+                                     "experimental. Other controllers use standard rumble."));
+    checkbox_renhdrum->setChecked(Settings::values.enable_renhdrum.GetValue());
+    ui->verticalLayout->addWidget(checkbox_renhdrum);
+#endif
+
     if (!Settings::IsConfiguringGlobal()) {
         ui->checkBoxAccurateVibration->setDisabled(true);
         ui->checkBoxDualSenseHaptics->setDisabled(true);
         ui->checkBoxFrequencyRumble->setDisabled(true);
         ui->checkBoxTriggerRumble->setDisabled(true);
         ui->spinTriggerRumble->setDisabled(true);
+#ifdef HAVE_RENHDRUM
+        checkbox_renhdrum->setDisabled(true);
+#endif
     }
 
     RetranslateUI();
@@ -86,6 +100,9 @@ void ConfigureVibration::ApplyConfiguration() {
     Settings::values.trigger_rumble_strength.SetValue(
         ui->checkBoxTriggerRumble->isChecked() ? static_cast<u8>(ui->spinTriggerRumble->value())
                                                : u8{0});
+#ifdef HAVE_RENHDRUM
+    Settings::values.enable_renhdrum.SetValue(checkbox_renhdrum->isChecked());
+#endif
 }
 
 void ConfigureVibration::changeEvent(QEvent* event) {
