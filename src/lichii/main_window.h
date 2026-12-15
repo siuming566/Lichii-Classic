@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include <chrono>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -175,6 +177,16 @@ private:
     constexpr static int MaxMultiplier = 8;
 };
 
+/// How BootGame waits for the game list scan before booting.
+/// Direct launches wait for the whole scan because updates and DLC only reach the content
+/// provider through it. Library selections boot immediately, and a launch that already made
+/// the decision passes None so it is not gated again.
+enum class BootScanWait {
+    None,
+    VisibleRows,
+    FullScan,
+};
+
 class MainWindow : public QMainWindow {
     Q_OBJECT
 
@@ -299,7 +311,8 @@ private:
 
     bool LoadROM(const QString& filename, Service::AM::FrontendAppletParameters params);
     void BootGame(const QString& filename, Service::AM::FrontendAppletParameters params,
-                  StartGameType with_config = StartGameType::Normal);
+                  StartGameType with_config = StartGameType::Normal,
+                  BootScanWait scan_wait = BootScanWait::VisibleRows);
     void BootGameFromList(const QString& filename, StartGameType with_config);
     void ShutdownGame();
     void ExitIfEmulationThreadStuck();
@@ -522,6 +535,8 @@ private:
     void UpdateMenuIcons();
     void UpdateUISettings();
     void UpdateInputDrivers();
+    /// Binds Player 1 to the only connected controller when no input device is configured.
+    void AutoAssignSingleController();
     void HideMouseCursor();
     void ShowMouseCursor();
     void OpenURL(const QUrl& url);
@@ -558,6 +573,8 @@ private:
     std::unique_ptr<DiscordRPC::DiscordInterface> discord_rpc;
     std::unique_ptr<PlayTime::PlayTimeManager> play_time_manager;
     std::shared_ptr<InputCommon::InputSubsystem> input_subsystem;
+    std::chrono::steady_clock::time_point last_controller_autodetect{};
+    std::string controller_autodetect_key;
 
 #ifdef ENABLE_UPDATE_CHECKER
     QFuture<UpdateChecker::CheckResult> update_future;
@@ -654,6 +671,9 @@ private:
     bool boot_in_progress = false;
     bool mod_store_open = false;
     QMetaObject::Connection startup_qlaunch_connection;
+    QMetaObject::Connection library_launch_connection;
+    // Failsafe for a library scan that never finishes while a launch waits for it.
+    QTimer boot_wait_timer;
     bool close_pending = false;
     QPointer<QMessageBox> close_confirmation;
     // The path to the game currently running
