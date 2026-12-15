@@ -5,9 +5,11 @@
 
 #include <map>
 #include <memory>
+#include <utility>
 #include <vector>
 #include <QComboBox>
 #include <QPushButton>
+#include <QSignalBlocker>
 
 #include "audio_core/sink/sink.h"
 #include "audio_core/sink/sink_details.h"
@@ -211,6 +213,11 @@ void ConfigureAudio::SetOutputSinkFromSinkID() {
 }
 
 void ConfigureAudio::SetOutputDevicesFromDeviceID() {
+    // Selecting the configured device is not a user edit: while updating_devices is
+    // set the currentIndexChanged handler does not pin the shown device as a
+    // per-game value. The signals still fire, so the Spotlight proxy combo follows.
+    const bool was_updating = std::exchange(updating_devices, true);
+
     int new_device_index = 0;
 
     const QString output_device_id =
@@ -223,6 +230,7 @@ void ConfigureAudio::SetOutputDevicesFromDeviceID() {
     }
 
     output_device_combo_box->setCurrentIndex(new_device_index);
+    updating_devices = was_updating;
 }
 
 /// Restore the saved input selection when this configuration page owns an input selector.
@@ -230,6 +238,11 @@ void ConfigureAudio::SetInputDevicesFromDeviceID() {
     if (!input_device_combo_box) {
         return;
     }
+
+    // Same guard as SetOutputDevicesFromDeviceID(): restoring the configured
+    // device must not pin it as a per-game value.
+    const bool was_updating = std::exchange(updating_devices, true);
+
     int new_device_index = 0;
     const QString input_device_id =
         QString::fromStdString(Settings::values.audio_input_device_id.GetValue());
@@ -241,6 +254,7 @@ void ConfigureAudio::SetInputDevicesFromDeviceID() {
     }
 
     input_device_combo_box->setCurrentIndex(new_device_index);
+    updating_devices = was_updating;
 }
 
 /// Save this page's audio settings without overwriting the separate microphone selector.
