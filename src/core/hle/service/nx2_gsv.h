@@ -3301,7 +3301,7 @@ private:
     u32 ComputeDisplayRefreshRateHz(u32 fps_limit, bool online_locked) const {
         const bool cap_120hz = (m_display_capabilities & Nx2DisplayCapability120Hz) != 0;
         return Nx2DisplayRefreshRateHz(cap_120hz, Allow120HzDisplay(), online_locked, fps_limit,
-                                       Settings::HostFrameRateCap(true),
+                                       0,
                                        Nx2VsyncRateHz(online_locked));
     }
 
