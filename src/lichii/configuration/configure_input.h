@@ -8,6 +8,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 
 #include <QKeyEvent>
 #include <QList>
@@ -70,6 +71,7 @@ private:
     /// Load configuration settings.
     void LoadConfiguration();
     void LoadPlayerControllerIndices();
+    std::optional<bool> AppliedDirectSplit() const;
 
     /// Restore all buttons to their default values.
     void RestoreDefaults();
@@ -84,6 +86,8 @@ private:
     std::array<QCheckBox*, 8> connected_controller_checkboxes{};
     ConfigureInputAdvanced* advanced = nullptr;
     ConfigureMicrophone* microphone = nullptr;
+    QWidget* direct_joycon_actions = nullptr;
+    std::optional<bool> last_applied_direct_split;
 
     Core::System& system;
 };
