@@ -97,4 +97,18 @@ TEST_CASE("SpirvByteArena stores empty, small, multi-chunk, and oversize blobs s
     const auto alloc_after = arena.Store(small_a);
     CHECK(std::equal(alloc_after.bytes.begin(), alloc_after.bytes.end(), small_a.begin(),
                      small_a.end()));
+
+    // Oversize first allocation at index 0 and fill-release-rotate cycles remain valid.
+    Vulkan::SpirvByteArena edge_arena;
+    auto first_over = edge_arena.Store(oversize);
+    CHECK(first_over.chunk_index == 0);
+    edge_arena.Release(first_over);
+    CHECK(first_over.bytes.empty());
+
+    std::vector<u8> full_chunk(Vulkan::SpirvByteArena::ChunkBytes, 0x2F);
+    auto fill = edge_arena.Store(full_chunk);
+    edge_arena.Release(fill);
+    auto rotated = edge_arena.Store(small_a);
+    CHECK(std::equal(rotated.bytes.begin(), rotated.bytes.end(), small_a.begin(), small_a.end()));
+    edge_arena.Release(rotated);
 }

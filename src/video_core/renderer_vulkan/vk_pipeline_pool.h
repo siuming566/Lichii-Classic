@@ -101,6 +101,8 @@ public:
             chunk_idx = chunks.size() - 1;
         } else {
             if (!current || offset + bytes.size() > ChunkBytes) {
+                const bool had_current = current != nullptr;
+                const size_t prev_index = current_index;
                 auto chunk = std::make_unique<Chunk>();
                 chunk->data = std::make_unique<u8[]>(ChunkBytes);
                 chunks.push_back(std::move(chunk));
@@ -109,6 +111,9 @@ public:
                 current_index = chunks.size() - 1;
                 current = chunks.back()->data.get();
                 offset = 0;
+                if (had_current && chunks[prev_index] && chunks[prev_index]->live == 0) {
+                    chunks[prev_index]->data.reset();
+                }
             }
             dst = current + offset;
             offset += bytes.size();
@@ -130,7 +135,8 @@ public:
             return;
         }
         auto& chunk = *chunks[chunk_idx];
-        if (chunk.live > 0 && --chunk.live == 0 && chunk_idx != current_index) {
+        const bool is_current = current != nullptr && chunk_idx == current_index;
+        if (chunk.live > 0 && --chunk.live == 0 && !is_current) {
             chunk.data.reset();
         }
     }
