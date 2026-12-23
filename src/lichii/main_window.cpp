@@ -1544,7 +1544,6 @@ void MainWindow::InitializeWidgets() {
     renderer_status_button->setObjectName(QStringLiteral("RendererStatusBarButton"));
     renderer_status_button->setCheckable(true);
     renderer_status_button->setFocusPolicy(Qt::NoFocus);
-    connect(renderer_status_button, &QPushButton::clicked, this, &MainWindow::OnToggleGraphicsAPI);
     UpdateAPIText();
     renderer_status_button->setCheckable(true);
     renderer_status_button->setChecked(Settings::values.renderer_backend.GetValue() ==
@@ -5064,23 +5063,6 @@ void MainWindow::OnToggleAdaptingFilter() {
     Settings::values.scaling_filter.SetValue(filter);
     filter_status_button->setChecked(true);
     UpdateFilterText();
-}
-
-void MainWindow::OnToggleGraphicsAPI() {
-    auto api = Settings::values.renderer_backend.GetValue();
-    switch (api) {
-    case Settings::RendererBackend::Vulkan:
-        api = Settings::RendererBackend::Null;
-        break;
-    case Settings::RendererBackend::Null:
-        api = Settings::RendererBackend::Vulkan;
-        break;
-    default:
-        break;
-    }
-    Settings::values.renderer_backend.SetValue(api);
-    renderer_status_button->setChecked(api == Settings::RendererBackend::Vulkan);
-    UpdateAPIText();
 }
 
 void MainWindow::OnConfigurePerGame() {
