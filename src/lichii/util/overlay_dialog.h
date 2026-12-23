@@ -12,6 +12,7 @@
 #include "common/common_types.h"
 
 class InputInterpreter;
+class QLabel;
 
 namespace Core {
 class System;
@@ -41,6 +42,8 @@ public:
                            const QString& right_button_text,
                            Qt::Alignment alignment = Qt::AlignCenter, bool use_rich_text_ = false);
     ~OverlayDialog() override;
+
+    void SetStatusText(const QString& text);
 
 private:
     /**
@@ -96,6 +99,7 @@ private:
     std::unique_ptr<Ui::OverlayDialog> ui;
 
     bool use_rich_text;
+    QLabel* status_label{};
 
     std::unique_ptr<InputInterpreter> input_interpreter;
     std::jthread input_thread;

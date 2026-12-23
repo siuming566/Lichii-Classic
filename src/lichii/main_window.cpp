@@ -3110,6 +3110,8 @@ bool MainWindow::OnShutdownBegin() {
     }
 
     QtCommon::system->SetShuttingDown(true);
+    Common::SetShutdownStage(close_pending ? Common::ShutdownStage::StoppingEmulation
+                                           : Common::ShutdownStage::WaitingForGameExit);
     status_bar_update_timer.stop();
     LOG_INFO(Frontend, "Shutdown requested; waiting for emulation thread");
     discord_rpc->Pause();
@@ -3148,7 +3150,49 @@ void MainWindow::OnShutdownBeginDialog() {
     shutdown_dialog =
         new OverlayDialog(this, *QtCommon::system, QString{}, tr("Closing software..."), QString{},
                           QString{}, Qt::AlignHCenter | Qt::AlignVCenter);
+    UpdateShutdownDialogStatus();
     shutdown_dialog->open();
+    shutdown_status_timer.setInterval(50);
+    connect(&shutdown_status_timer, &QTimer::timeout, this,
+            &MainWindow::UpdateShutdownDialogStatus, Qt::UniqueConnection);
+    shutdown_status_timer.start();
+}
+
+void MainWindow::UpdateShutdownDialogStatus() {
+    if (!shutdown_dialog) {
+        shutdown_status_timer.stop();
+        return;
+    }
+    QString text;
+    switch (Common::GetShutdownStage()) {
+    case Common::ShutdownStage::WaitingForGameExit:
+        text = tr("Waiting for game to exit...");
+        break;
+    case Common::ShutdownStage::StoppingEmulation:
+        text = tr("Stopping emulation...");
+        break;
+    case Common::ShutdownStage::FlushingSaves:
+        text = tr("Saving game data...");
+        break;
+    case Common::ShutdownStage::SavingShaderCache:
+        text = tr("Saving shader cache...");
+        break;
+    case Common::ShutdownStage::DestroyingPipelines:
+        text = tr("Destroying Vulkan pipelines...");
+        break;
+    case Common::ShutdownStage::ReleasingGpuResources:
+        text = tr("Releasing GPU resources...");
+        break;
+    case Common::ShutdownStage::ClosingGpuDevice:
+        text = tr("Closing Vulkan device...");
+        break;
+    case Common::ShutdownStage::FinishingShutdown:
+        text = tr("Finishing shutdown...");
+        break;
+    case Common::ShutdownStage::None:
+        break;
+    }
+    shutdown_dialog->SetStatusText(text);
 }
 
 /// Ends the process at once: no destructors, no atexit handlers, no flush of C streams.
@@ -3257,6 +3301,8 @@ void MainWindow::OnEmulationStopped() {
     }
     UndoSessionSpeedChanges();
     shutdown_timer.stop();
+    shutdown_status_timer.stop();
+    Common::SetShutdownStage(Common::ShutdownStage::None);
     emu_terminate_timer.stop();
     if (QtCommon::emu_thread) {
         QtCommon::emu_thread->disconnect();

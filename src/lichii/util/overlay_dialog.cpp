@@ -2,7 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include <algorithm>
+
+#include <QGraphicsOpacityEffect>
 #include <QKeyEvent>
+#include <QLabel>
 #include <QScreen>
 #include <QWindow>
 
@@ -16,6 +20,7 @@ namespace {
 
 constexpr float BASE_TITLE_FONT_SIZE = 14.0f;
 constexpr float BASE_FONT_SIZE = 18.0f;
+constexpr float BASE_STATUS_FONT_SIZE = 12.0f;
 constexpr float BASE_WIDTH = 1280.0f;
 constexpr float BASE_HEIGHT = 720.0f;
 
@@ -53,6 +58,29 @@ OverlayDialog::OverlayDialog(QWidget* parent, Core::System& system, const QStrin
 
 OverlayDialog::~OverlayDialog() {
     StopInputThread();
+}
+
+void OverlayDialog::SetStatusText(const QString& text) {
+    if (use_rich_text) {
+        return;
+    }
+    if (!status_label) {
+        status_label = new QLabel(ui->contentDialog);
+        status_label->setObjectName(QStringLiteral("label_status"));
+        status_label->setAlignment(Qt::AlignHCenter | Qt::AlignTop);
+        status_label->setWordWrap(true);
+        status_label->setContentsMargins(65, 0, 65, 20);
+        auto* opacity = new QGraphicsOpacityEffect(status_label);
+        opacity->setOpacity(0.72);
+        status_label->setGraphicsEffect(opacity);
+        ui->verticalLayout_2->insertWidget(2, status_label);
+        ui->label_dialog->setAlignment(Qt::AlignHCenter | Qt::AlignBottom);
+        ui->verticalLayout_2->setStretch(1, 55);
+        ui->verticalLayout_2->setStretch(2, 45);
+        MoveAndResizeWindow();
+    }
+    status_label->setText(text);
+    status_label->setVisible(!text.isEmpty());
 }
 
 void OverlayDialog::InitializeRegularTextDialog(const QString& title_text, const QString& body_text,
@@ -183,6 +211,14 @@ void OverlayDialog::MoveAndResizeWindow() {
     } else {
         ui->label_title->setFont(title_text_font);
         ui->label_dialog->setFont(body_text_font);
+        if (status_label) {
+            const auto status_font_size = (std::max)(
+                BASE_STATUS_FONT_SIZE * (((width / BASE_WIDTH) + (height / BASE_HEIGHT)) / 2.0f) /
+                    dpi_scale,
+                8.0f);
+            status_label->setFont(
+                QFont(QStringLiteral("MS Shell Dlg 2"), status_font_size, QFont::Normal));
+        }
         ui->button_cancel->setFont(button_text_font);
         ui->button_ok_label->setFont(button_text_font);
     }

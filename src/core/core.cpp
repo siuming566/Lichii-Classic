@@ -729,6 +729,7 @@ struct System::Impl {
         stop_event.request_stop();
         core_timing.SyncPause(false);
         Network::CancelPendingSocketOperations();
+        Common::SetShutdownStage(Common::ShutdownStage::StoppingEmulation);
         kernel.SuspendEmulation(true);
         if (service_manager) {
             // Services on host threads that still wait for one on the guest cores give up (after
@@ -743,13 +744,16 @@ struct System::Impl {
         Common::NoteShutdownProgress();
         services.reset();
         service_manager.reset();
+        Common::SetShutdownStage(Common::ShutdownStage::FlushingSaves);
         fs_controller.Reset();
         core_timing.ClearPendingEvents();
         app_loader.reset();
         Common::NoteShutdownProgress();
         audio_core.reset();
         Common::NoteShutdownProgress();
+        Common::SetShutdownStage(Common::ShutdownStage::ReleasingGpuResources);
         gpu_core.reset();
+        Common::SetShutdownStage(Common::ShutdownStage::FinishingShutdown);
         Common::NoteShutdownProgress();
         host1x_core.reset();
         perf_stats.reset();

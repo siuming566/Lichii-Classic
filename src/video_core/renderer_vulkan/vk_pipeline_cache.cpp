@@ -1226,6 +1226,7 @@ void LogRuntimePipelineTotals();
 } // Anonymous namespace
 
 PipelineCache::~PipelineCache() {
+    Common::SetShutdownStage(Common::ShutdownStage::SavingShaderCache);
     serialization_stop.request_stop();
     StopBackgroundJobs();
     // The pipelines' builds end before the driver pipeline cache they build into goes.
@@ -1257,6 +1258,7 @@ PipelineCache::~PipelineCache() {
 #endif
         std::_Exit(0);
     }
+    Common::SetShutdownStage(Common::ShutdownStage::DestroyingPipelines);
     const auto teardown_begin = std::chrono::steady_clock::now();
     std::vector<vk::Pipeline> pipelines;
     std::vector<vk::DescriptorUpdateTemplate> templates;
@@ -1356,6 +1358,7 @@ PipelineCache::~PipelineCache() {
         pipeline_binaries->LogCounts("at the end of the session");
         pipeline_binaries.reset();
     }
+    Common::SetShutdownStage(Common::ShutdownStage::ReleasingGpuResources);
 }
 
 void ComputePrebuildBatch::Build() {

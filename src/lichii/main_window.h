@@ -486,6 +486,7 @@ private slots:
     void OnMouseActivity();
     bool OnShutdownBegin();
     void OnShutdownBeginDialog();
+    void UpdateShutdownDialogStatus();
     void OnEmulationStopped();
     void OnEmulationStopTimeExpired();
     void OnEmulationStopTimeout();
@@ -599,6 +600,7 @@ private:
     GameList* game_list = nullptr;
     LoadingScreen* loading_screen = nullptr;
     QTimer shutdown_timer;
+    QTimer shutdown_status_timer;
     QTimer emu_terminate_timer;
     bool shutdown_game_in_progress{};
     QElapsedTimer emu_force_stop_clock;
