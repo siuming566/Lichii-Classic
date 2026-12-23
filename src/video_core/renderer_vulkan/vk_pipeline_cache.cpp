@@ -1189,15 +1189,20 @@ size_t DestroyVectorParallel(std::vector<T>& items) {
         }
     };
     std::vector<std::jthread> threads;
-    threads.reserve(worker_count - 1);
-    for (size_t i = 1; i < worker_count; ++i) {
-        threads.emplace_back(worker);
+    try {
+        threads.reserve(worker_count - 1);
+        for (size_t i = 1; i < worker_count; ++i) {
+            threads.emplace_back(worker);
+        }
+    } catch (...) {
+        // Fall back to draining remaining chunks on the calling thread without terminating.
     }
+    const size_t started_workers = 1 + threads.size();
     worker();
     threads.clear();
     items.clear();
     Common::NoteShutdownProgress();
-    return worker_count;
+    return started_workers;
 }
 
 /// Why a draw or dispatch built its pipeline at run time

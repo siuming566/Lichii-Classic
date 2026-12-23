@@ -203,9 +203,13 @@ size_t GraphicsPipelineLibraryCache::Clear(const std::function<void()>& on_progr
         }
     };
     std::vector<std::jthread> threads;
-    threads.reserve(worker_count - 1);
-    for (size_t i = 1; i < worker_count; ++i) {
-        threads.emplace_back(worker);
+    try {
+        threads.reserve(worker_count - 1);
+        for (size_t i = 1; i < worker_count; ++i) {
+            threads.emplace_back(worker);
+        }
+    } catch (...) {
+        // Fall back to draining remaining chunks on the calling thread without terminating.
     }
     worker();
     threads.clear();

@@ -64,24 +64,37 @@ TEST_CASE("SpirvByteArena stores empty, small, multi-chunk, and oversize blobs s
           "[video_core][pipeline_pool]") {
     Vulkan::SpirvByteArena arena;
 
-    CHECK(arena.Store({}).empty());
+    CHECK(arena.Store({}).bytes.empty());
 
     std::vector<u8> small_a(1024, 0x3A);
     std::vector<u8> big_chunk(Vulkan::SpirvByteArena::ChunkBytes - 512, 0x5B);
     std::vector<u8> small_b(2048, 0x7C);
     std::vector<u8> oversize(Vulkan::SpirvByteArena::ChunkBytes + 123, 0x9D);
 
-    const auto span_a = arena.Store(small_a);
-    const auto span_big = arena.Store(big_chunk);
-    const auto span_b = arena.Store(small_b);
-    const auto span_over = arena.Store(oversize);
+    auto alloc_a = arena.Store(small_a);
+    auto alloc_big = arena.Store(big_chunk);
+    auto alloc_b = arena.Store(small_b);
+    auto alloc_over = arena.Store(oversize);
 
-    CHECK(std::equal(span_a.begin(), span_a.end(), small_a.begin(), small_a.end()));
-    CHECK(std::equal(span_big.begin(), span_big.end(), big_chunk.begin(), big_chunk.end()));
-    CHECK(std::equal(span_b.begin(), span_b.end(), small_b.begin(), small_b.end()));
-    CHECK(std::equal(span_over.begin(), span_over.end(), oversize.begin(), oversize.end()));
+    CHECK(std::equal(alloc_a.bytes.begin(), alloc_a.bytes.end(), small_a.begin(), small_a.end()));
+    CHECK(std::equal(alloc_big.bytes.begin(), alloc_big.bytes.end(), big_chunk.begin(),
+                     big_chunk.end()));
+    CHECK(std::equal(alloc_b.bytes.begin(), alloc_b.bytes.end(), small_b.begin(), small_b.end()));
+    CHECK(std::equal(alloc_over.bytes.begin(), alloc_over.bytes.end(), oversize.begin(),
+                     oversize.end()));
+
+    // Releasing retired non-current allocations clears their handles safely and frees dead chunks.
+    arena.Release(alloc_a);
+    arena.Release(alloc_big);
+    arena.Release(alloc_over);
+    CHECK(alloc_a.bytes.empty());
+    CHECK(alloc_big.bytes.empty());
+    CHECK(alloc_over.bytes.empty());
+    CHECK(std::equal(alloc_b.bytes.begin(), alloc_b.bytes.end(), small_b.begin(), small_b.end()));
+    arena.Release(alloc_b);
 
     arena.Clear();
-    const auto span_after = arena.Store(small_a);
-    CHECK(std::equal(span_after.begin(), span_after.end(), small_a.begin(), small_a.end()));
+    const auto alloc_after = arena.Store(small_a);
+    CHECK(std::equal(alloc_after.bytes.begin(), alloc_after.bytes.end(), small_a.begin(),
+                     small_a.end()));
 }

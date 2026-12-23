@@ -32,6 +32,7 @@
 #include "video_core/renderer_vulkan/vk_buffer_cache.h"
 #include "video_core/renderer_vulkan/vk_descriptor_buffer.h"
 #include "video_core/renderer_vulkan/vk_descriptor_pool.h"
+#include "video_core/renderer_vulkan/vk_pipeline_pool.h"
 #include "video_core/renderer_vulkan/vk_pipeline_library.h"
 #include "video_core/renderer_vulkan/vk_texture_cache.h"
 #include "video_core/renderer_vulkan/vk_update_descriptor.h"
@@ -87,7 +88,6 @@ class RenderPassCache;
 class RescalingPushConstant;
 class RenderAreaPushConstant;
 class Scheduler;
-class SpirvByteArena;
 struct SeparateArraySet;
 
 /// EDEN_NX2_DRAW_REUSE_PROBE=1: how many draws repeat the previous frame's slowly changing state,
@@ -159,6 +159,8 @@ public:
         const std::array<const Shader::Info*, NUM_STAGES>& infos,
         std::function<std::array<std::vector<u32>, NUM_STAGES>()> emit_stages = {},
         std::optional<MeshEmulationSetup> mesh_emulation = std::nullopt);
+
+    ~GraphicsPipeline();
 
     static void* operator new(size_t size);
     static void* operator new(size_t size, std::align_val_t alignment);
@@ -648,6 +650,7 @@ private:
     std::array<std::vector<u32>, NUM_STAGES> spirv; ///< Until the build makes its modules
     std::array<vk::ShaderModule, NUM_STAGES> spv_modules;
     std::array<std::span<const u8>, NUM_STAGES> kept_spirv{}; ///< zstd, stored in kept_spirv_arena
+    std::array<SpirvByteArena::Allocation, NUM_STAGES> kept_spirv_allocs{};
     SpirvByteArena* const kept_spirv_arena;
 
     std::array<Shader::Info, NUM_STAGES> stage_infos;

@@ -32,11 +32,16 @@ public:
         std::scoped_lock lock{mutex};
         if (free_list.empty()) {
             auto slab = std::make_unique<Slot[]>(SlabSize);
-            free_list.reserve(free_list.size() + SlabSize);
-            for (size_t i = SlabSize; i > 0; --i) {
-                free_list.push_back(slab[i - 1].data);
-            }
+            // Reserve capacity for every allocated slot before mutating pool state so Deallocate()
+            // never allocates under memory pressure and slab ownership is committed before
+            // publishing any slot addresses.
+            free_list.reserve((slabs.size() + 1) * SlabSize);
+            slabs.reserve(slabs.size() + 1);
+            Slot* raw = slab.get();
             slabs.push_back(std::move(slab));
+            for (size_t i = SlabSize; i > 0; --i) {
+                free_list.push_back(raw[i - 1].data);
+            }
         }
         void* ptr = free_list.back();
         free_list.pop_back();
@@ -67,48 +72,87 @@ private:
     size_t live_count{};
 };
 
-/// Append-only chunked byte arena for compressed SPIR-V blobs kept by GraphicsPipelines.
-/// Existing spans stay valid until Clear() or destruction; frees in bulk instead of tens of
-/// thousands of individual heap allocations.
+/// Chunked byte arena for compressed SPIR-V blobs kept by GraphicsPipelines.
+/// Existing spans stay valid until released or Clear()/destruction. Each chunk tracks its live
+/// allocation count so retired non-current chunks are reclaimed as soon as their pipelines are
+/// evicted or destroyed, while still freeing in bulk instead of tens of thousands of heap calls.
 class SpirvByteArena {
 public:
     static constexpr size_t ChunkBytes = 4ULL << 20;
 
-    [[nodiscard]] std::span<const u8> Store(std::span<const u8> bytes) {
+    struct Allocation {
+        std::span<const u8> bytes{};
+        size_t chunk_index{};
+    };
+
+    [[nodiscard]] Allocation Store(std::span<const u8> bytes) {
         if (bytes.empty()) {
             return {};
         }
         std::scoped_lock lock{mutex};
         u8* dst{};
+        size_t chunk_idx{};
         if (bytes.size() > ChunkBytes) {
-            auto chunk = std::make_unique<u8[]>(bytes.size());
-            dst = chunk.get();
+            auto chunk = std::make_unique<Chunk>();
+            chunk->data = std::make_unique<u8[]>(bytes.size());
+            chunk->live = 1;
+            dst = chunk->data.get();
             chunks.push_back(std::move(chunk));
+            chunk_idx = chunks.size() - 1;
         } else {
             if (!current || offset + bytes.size() > ChunkBytes) {
-                auto chunk = std::make_unique<u8[]>(ChunkBytes);
-                current = chunk.get();
-                offset = 0;
+                auto chunk = std::make_unique<Chunk>();
+                chunk->data = std::make_unique<u8[]>(ChunkBytes);
                 chunks.push_back(std::move(chunk));
+                // Commit ownership before updating the active cursor so a throw leaves the
+                // previous cursor valid.
+                current_index = chunks.size() - 1;
+                current = chunks.back()->data.get();
+                offset = 0;
             }
             dst = current + offset;
             offset += bytes.size();
+            chunk_idx = current_index;
+            ++chunks[chunk_idx]->live;
         }
         std::memcpy(dst, bytes.data(), bytes.size());
-        return {dst, bytes.size()};
+        return {{dst, bytes.size()}, chunk_idx};
+    }
+
+    void Release(Allocation& alloc) noexcept {
+        if (alloc.bytes.empty()) {
+            return;
+        }
+        const size_t chunk_idx = alloc.chunk_index;
+        alloc = {};
+        std::scoped_lock lock{mutex};
+        if (chunk_idx >= chunks.size() || !chunks[chunk_idx]) {
+            return;
+        }
+        auto& chunk = *chunks[chunk_idx];
+        if (chunk.live > 0 && --chunk.live == 0 && chunk_idx != current_index) {
+            chunk.data.reset();
+        }
     }
 
     void Clear() {
         std::scoped_lock lock{mutex};
         chunks.clear();
         current = nullptr;
+        current_index = 0;
         offset = 0;
     }
 
 private:
+    struct Chunk {
+        std::unique_ptr<u8[]> data;
+        size_t live{};
+    };
+
     std::mutex mutex;
-    std::vector<std::unique_ptr<u8[]>> chunks;
+    std::vector<std::unique_ptr<Chunk>> chunks;
     u8* current{};
+    size_t current_index{};
     size_t offset{};
 };
 

@@ -681,6 +681,15 @@ void GraphicsPipeline::operator delete(void* ptr, size_t size, std::align_val_t)
     GraphicsPipelinePool().Deallocate(ptr, size);
 }
 
+GraphicsPipeline::~GraphicsPipeline() {
+    if (kept_spirv_arena) {
+        for (size_t stage = 0; stage < NUM_STAGES; ++stage) {
+            kept_spirv_arena->Release(kept_spirv_allocs[stage]);
+            kept_spirv[stage] = {};
+        }
+    }
+}
+
 // TODO(crueter): This is the worst-formatted code I have EVER seen
 GraphicsPipeline::GraphicsPipeline(
     Scheduler& scheduler_, BufferCache& buffer_cache_, TextureCache& texture_cache_,
@@ -1199,7 +1208,8 @@ GraphicsPipeline::GraphicsPipeline(
                     const std::vector<u8> compressed = Common::Compression::CompressDataZSTD(
                         reinterpret_cast<const u8*>(spirv[stage].data()),
                         spirv[stage].size() * sizeof(u32), 1);
-                    kept_spirv[stage] = kept_spirv_arena->Store(compressed);
+                    kept_spirv_allocs[stage] = kept_spirv_arena->Store(compressed);
+                    kept_spirv[stage] = kept_spirv_allocs[stage].bytes;
                 }
                 spirv[stage] = std::vector<u32>{};
             }
@@ -2305,6 +2315,9 @@ KeptGraphicsStages GraphicsPipeline::TakeKeptStages() {
         if (!kept_spirv[stage].empty()) {
             kept.spirv[stage].assign(kept_spirv[stage].begin(), kept_spirv[stage].end());
             kept.infos[stage] = std::make_unique<Shader::Info>(stage_infos[stage]);
+            if (kept_spirv_arena) {
+                kept_spirv_arena->Release(kept_spirv_allocs[stage]);
+            }
             kept_spirv[stage] = {};
         }
     }
