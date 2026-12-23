@@ -89,6 +89,9 @@ public:
     /// Returns how many were released.
     size_t PruneUnused();
 
+    /// Destroys all cached libraries in parallel and clears the cache.
+    size_t Clear(const std::function<void()>& on_progress = {});
+
 private:
     struct Entry {
         std::mutex mutex;
