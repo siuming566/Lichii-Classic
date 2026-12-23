@@ -185,6 +185,7 @@ add_executable(lichii
     configuration/input_profiles.h
     configuration/shared_widget.cpp
     configuration/shared_widget.h
+    configuration/vulkan_device_selection.h
     debugger/console.cpp
     debugger/console.h
     debugger/controller.cpp
@@ -534,10 +535,6 @@ if (WIN32)
     target_link_libraries(lichii PRIVATE advapi32)
 endif()
 target_link_libraries(lichii PRIVATE ${PLATFORM_LIBRARIES} Threads::Threads)
-if (ENABLE_OPENGL)
-    target_link_libraries(lichii PRIVATE glad)
-endif()
-
 if (UNIX AND NOT APPLE)
     target_link_libraries(lichii PRIVATE Qt6::DBus)
 endif()
