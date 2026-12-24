@@ -941,6 +941,10 @@ GraphicsPipeline::GraphicsPipeline(
     writes_images = std::ranges::any_of(stage_infos, [&](const Shader::Info& info) {
         return any_written(info.image_descriptors) || any_written(info.image_buffer_descriptors);
     });
+    keeps_pixel_state = std::ranges::any_of(stage_infos, [](const Shader::Info& info) {
+        return std::ranges::any_of(info.image_descriptors,
+                                   &Shader::ImageDescriptor::is_pixel_state);
+    });
     const auto block = [&](DeltaBlocker blocker) {
         if (delta_blocker == DeltaBlocker::None) {
             delta_blocker = blocker;
@@ -2143,7 +2147,8 @@ bool GraphicsPipeline::ConfigureRender(BackHalf& half,
                 for (u32 index = 0; index < desc.count; ++index, ++handle) {
                     views.push_back({
                         .index = TexturePair(*handle, via_header_index).first,
-                        .blacklist = desc.is_written,
+                        .blacklist = desc.is_written && !desc.is_pixel_state,
+                        .follow_targets = desc.is_pixel_state,
                         .id = {},
                     });
                 }
@@ -2151,6 +2156,9 @@ bool GraphicsPipeline::ConfigureRender(BackHalf& half,
         }
         ASSERT(views.size() == num_image_elements);
         ASSERT(samplers.size() == num_textures);
+        if (keeps_pixel_state) {
+            texture_cache.UpdateRenderTargets(false, 1, bounding_scissors);
+        }
         {
             Profile::Scope scope{Profile::Zone::FillImageViews};
             texture_cache.FillImageViews(std::span(views.data(), views.size()), false,
@@ -2633,12 +2641,14 @@ bool GraphicsPipeline::ConfigureImpl(bool is_indexed, std::optional<PreparedBind
             entry.valid = true;
             return true;
         }};
-        const auto add_image{[&](const auto& desc, bool blacklist) LAMBDA_FORCEINLINE {
+        const auto add_image{[&](const auto& desc, bool blacklist,
+                                 bool follow_targets = false) LAMBDA_FORCEINLINE {
             for (u32 index = 0; index < desc.count; ++index) {
                 const auto handle{read_handle(desc, index)};
                 views.push_back({
                     .index = handle.first,
                     .blacklist = blacklist,
+                    .follow_targets = follow_targets,
                     .id = {}
                 });
             }
@@ -2716,7 +2726,7 @@ bool GraphicsPipeline::ConfigureImpl(bool is_indexed, std::optional<PreparedBind
         }
         if constexpr (Spec::has_images) {
             for (const auto& desc : info.image_descriptors) {
-                add_image(desc, desc.is_written);
+                add_image(desc, desc.is_written && !desc.is_pixel_state, desc.is_pixel_state);
             }
         }
 
@@ -2838,6 +2848,9 @@ bool GraphicsPipeline::ConfigureImpl(bool is_indexed, std::optional<PreparedBind
             }
         }
     };
+    if (keeps_pixel_state) {
+        texture_cache.UpdateRenderTargets(false, 1, bounding_scissors);
+    }
     if (resolve_in_full) {
         Profile::Scope scope{Profile::Zone::FillImageViews};
         if (memo_hit && verify_memo) {
