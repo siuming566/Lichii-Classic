@@ -199,3 +199,9 @@ License: GPL-3.0-or-later
 Comment: CPM.cmake has had additional modifications from crueter to better work with CPMUtil
          https://git.crueter.xyz/CMake/CPMUtil
          https://git.crueter.xyz/CMake/Modules
+
+Files: src/core/file_sys/system_archive/data/noto_sans_*.ttf
+       dist/licenses/noto-sans-cjk/OFL.txt
+Copyright: 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
+License: OFL-1.1
+Comment: Cut down from Noto Sans JP, SC, TC and KR by tools/nx2/make_shared_fonts.py
