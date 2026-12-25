@@ -295,12 +295,7 @@ void Lobby::OnRefreshLobby() {
     }
 
     // Set the member list child items to span all columns
-    for (int i = 0; i < proxy->rowCount(); i++) {
-        auto parent = model->item(i, 0);
-        for (int j = 0; j < parent->rowCount(); j++) {
-            ui->room_list->setFirstColumnSpanned(j, proxy->index(i, 0), true);
-        }
-    }
+    SpanLobbyRows(*ui->room_list, *proxy, *model);
 
     ui->room_list->sortByColumn(Column::GAME_NAME, Qt::AscendingOrder);
 }
