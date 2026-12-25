@@ -284,7 +284,6 @@ private:
                                 [&] { return played.load(std::memory_order_acquire) >= number; },
                                 sample) == Waited::Parked;
         if (lent_error) {
-            Common::CrashRecord::SetOutOfMemory(lent_out_of_memory);
             std::rethrow_exception(std::exchange(lent_error, nullptr));
         }
         return parked;

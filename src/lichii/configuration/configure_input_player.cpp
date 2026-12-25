@@ -30,6 +30,7 @@
 #include "lichii/configuration/configure_mouse_panning.h"
 #include "lichii/configuration/input_profiles.h"
 #include "lichii/util/limitable_input_dialog.h"
+#include "lichii/util/util.h"
 
 const std::array<std::string, ConfigureInputPlayer::ANALOG_SUB_BUTTONS_NUM>
     ConfigureInputPlayer::analog_sub_buttons{{

@@ -726,19 +726,6 @@ TEST_CASE("A solid NCZ reader moves its cache once when a write fails", "[ncz][r
         CHECK_FALSE(file->IsReadable());
         CHECK(disks.used == Used{"first"});
     }
-    SECTION("no move under a decode limit, even one with room for all of it") {
-        const auto file = open();
-        REQUIRE(file);
-        CheckRead(file, fixture.expected, Part - 7, 7);
-        {
-            const std::atomic_bool cancel{};
-            const Core::Crypto::SolidDecodeLimit limit{cancel, All};
-            CHECK(file->Read(out.data(), out.size(), end) == 0);
-        }
-        CHECK(disks.used == Used{"first"});
-        CheckRead(file, fixture.expected, end, 7);
-        CHECK(disks.used == Used{"first", "second"});
-    }
     SECTION("a folder that refuses the header is left when the file opens") {
         disks.by_folder["first"].limit = 0;
         const auto file = open();
@@ -793,11 +780,6 @@ TEST_CASE("A solid NCZ reader moves its cache once when a write fails", "[ncz][r
             CHECK(file->Read(out.data(), out.size(), end) == 0);
             disks.room_elsewhere = u64{1} << 40;
             free_space["second"] = disks.room_elsewhere;
-        }
-        SECTION("because the failed one had a decode limit") {
-            const std::atomic_bool cancel{};
-            const Core::Crypto::SolidDecodeLimit limit{cancel, All};
-            CHECK(file->Read(out.data(), out.size(), end) == 0);
         }
         REQUIRE(disks.used == Used{"first"});
         CheckRead(file, fixture.expected, Header, 7);

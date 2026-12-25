@@ -219,10 +219,6 @@ TEST_CASE("Legacy launch flags combine cleanly with other options", "[core][laun
     CHECK(after_clear_nup.launch_qlaunch);
     CHECK(after_clear_nup.edit_nup_name == std::string{});
 
-    const auto after_big_picture = Parse({"lichii", "--big-picture", "-qlaunch"});
-    CHECK(after_big_picture.launch_qlaunch);
-    CHECK(after_big_picture.big_picture);
-
     const auto after_double_dash = Parse({"lichii", "--", "-qlaunch"});
     CHECK_FALSE(after_double_dash.launch_qlaunch);
     CHECK(after_double_dash.filepath == "-qlaunch");

@@ -455,10 +455,6 @@ private:
         return len;
     }
 
-    std::size_t Write(const u8*, std::size_t, std::size_t) override { return 0; }
-    bool Rename(std::string_view) override { return false; }
-
-private:
     void ReleaseDecoder() const {
         ZSTD_freeDStream(stream);
         stream = nullptr;
