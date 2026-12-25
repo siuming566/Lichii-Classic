@@ -21,6 +21,7 @@ if(LICHII_TESTS)
     find_package(Qt6 QUIET OPTIONAL_COMPONENTS Test)
     if(TARGET Qt6::Test)
         add_subdirectory(../tests/qt_compatibility ${CMAKE_BINARY_DIR}/qt_compatibility_tests)
+        add_subdirectory(../tests/qt_file_open ${CMAKE_BINARY_DIR}/qt_file_open_tests)
         add_subdirectory(../tests/qt_iidb ${CMAKE_BINARY_DIR}/qt_iidb_tests)
         add_subdirectory(../tests/qt_nup ${CMAKE_BINARY_DIR}/qt_nup_tests)
         add_subdirectory(../tests/qt_whats_new ${CMAKE_BINARY_DIR}/qt_whats_new_tests)
@@ -201,6 +202,7 @@ add_executable(lichii
     game/search_field.h game/search_field.cpp
 
     hotkeys.cpp
+    file_open_queue.h
     hotkeys.h
     install_dialog.cpp
     install_dialog.h

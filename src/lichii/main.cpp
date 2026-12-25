@@ -38,6 +38,7 @@
 #include <cstring>
 #endif
 
+#include "file_open_queue.h"
 #include "main_window.h"
 
 #if defined(__unix__) && !defined(__APPLE__) && !defined(__ANDROID__)
@@ -401,9 +402,14 @@ int main(int argc, char* argv[]) {
     // generating shaders
     setlocale(LC_ALL, "C");
 
+    FileOpenQueue file_open_queue;
+    app.installEventFilter(&file_open_queue);
+
     try {
         MainWindow main_window{has_broken_vulkan};
         main_window.show();
+        file_open_queue.SetTarget([&] { return main_window.CanOpenFile(); },
+                                  [&](const QString& file) { main_window.OpenFile(file); });
         app.connect(&app, &QGuiApplication::applicationStateChanged, &main_window,
                     &MainWindow::OnAppFocusStateChanged);
         return app.exec();
