@@ -232,8 +232,15 @@ void FlyHighPanel::Download() {
     Refresh();
 }
 
-void OfferFlyHighModel(QWidget* parent) {
+void OfferFlyHighModel(QWidget* parent, bool can_ask) {
     if (FrameGen::FlyHighModelInstalled() || !FrameGen::FlyHighLibraryPresent()) {
+        return;
+    }
+    if (!can_ask) {
+        LOG_INFO(Frontend,
+                 "FlyHigh model not installed in {}; not offering the download before this boot, "
+                 "Optical Flow runs instead",
+                 Common::FS::PathToUTF8String(FrameGen::FlyHighModelDir()));
         return;
     }
     DownloadFlyHighModel(parent);
@@ -255,6 +262,8 @@ bool DownloadFlyHighModel(QWidget* parent) {
         return false;
     };
 
+    LOG_INFO(Frontend, "FlyHigh: asking to download the model into {}",
+             Common::FS::PathToUTF8String(folder));
     QDialog dialog(parent);
     dialog.setWindowTitle(Tr("Download the FlyHigh Model"));
     QVBoxLayout* layout = new QVBoxLayout(&dialog);
@@ -282,6 +291,7 @@ bool DownloadFlyHighModel(QWidget* parent) {
     layout->addWidget(licence_text, 1);
     layout->addWidget(buttons);
     if (dialog.exec() != QDialog::Accepted) {
+        LOG_INFO(Frontend, "FlyHigh model download declined");
         return false;
     }
 
