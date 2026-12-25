@@ -816,6 +816,14 @@ MainWindow::MainWindow(bool has_broken_vulkan)
 }
 
 MainWindow::~MainWindow() {
+    // closeEvent stops the game first, but the event loop can also end without it, such as by an
+    // exception. The game's threads use the render window and the input engines until they stop.
+    if (QtCommon::emu_thread != nullptr) {
+        LOG_WARNING(Frontend, "Closing with a game running, stopping it first");
+        close_pending = true;
+        ShutdownGame();
+    }
+
     if (nup_cancel) {
         nup_cancel->store(true);
     }
@@ -7358,14 +7366,23 @@ bool MainWindow::ConfirmClose() {
         UISettings::values.confirm_before_stopping.GetValue() == ConfirmStop::Ask_Based_On_Game)
         return true;
 
-    const auto text = tr("Are you sure you want to close Lichii?");
-    return question(this, tr("Lichii"), text, QMessageBox::Yes | QMessageBox::No,
-                    QMessageBox::NoButton, &close_confirmation);
+    close_question.Start(
+        [this] {
+            // A SIGTERM or the end of the game can come before the dialog.
+            return close_pending || QtCommon::emu_thread == nullptr ||
+                   question(this, tr("Lichii"), tr("Are you sure you want to close Lichii?"),
+                            QMessageBox::Yes | QMessageBox::No, QMessageBox::NoButton,
+                            &close_confirmation);
+        },
+        [this] {
+            close_pending = true;
+            close();
+        });
+    return false;
 }
 
 void MainWindow::closeEvent(QCloseEvent* event) {
     if (!close_pending && !ConfirmClose()) {
-        close_pending = false;
         event->ignore();
         return;
     }

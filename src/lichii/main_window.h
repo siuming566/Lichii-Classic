@@ -35,6 +35,7 @@
 #include "qt_common/config/qt_config.h"
 #include "qt_common/qt_common.h"
 #include "qt_common/util/game.h"
+#include "lichii/close_confirmation.h"
 #include "lichii/compatibility_report.h"
 #include "lichii/hotkeys.h"
 #include "lichii/user_data_migration.h"
@@ -352,7 +353,7 @@ private:
      * If the emulation is running,
      * asks the user if he really want to close the emulator
      *
-     * @return true if the user confirmed
+     * @return true if the window can close now. Otherwise it closes once the user confirms
      */
     bool ConfirmClose();
     bool ConfirmChangeGame();
@@ -682,6 +683,7 @@ private:
     // Failsafe for a library scan that never finishes while a launch waits for it.
     QTimer boot_wait_timer;
     bool close_pending = false;
+    CloseConfirmation close_question;
     QPointer<QMessageBox> close_confirmation;
     // The path to the game currently running
     QString current_game_path;
