@@ -13,6 +13,7 @@
 
 - **Classic desktop interface:** Retains the original game list, menus, tabbed configuration and per-game properties dialogs, themes and status bar.
 - **Side-by-side installation:** Available as `lichii-classic.exe` on Windows, allowing it to coexist with the official `lichii.exe` in the same folder.
+- **Privacy-focused (no tracking or automatic uploads):** Omits telemetry, analytics, automatic crash/bug-report uploads, and background update checks. Optional network features (DLSS/FlyHigh downloads, Discord Rich Presence, Nextendo, artwork search, and multiplayer) are off by default or strictly user-triggered.
 
 | Global Configuration | Per-Game Properties |
 | :---: | :---: |
