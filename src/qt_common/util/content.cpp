@@ -402,8 +402,8 @@ void FixProfiles() {
         qusers = qusers % QStringLiteral("<br>") % QString::fromStdString(s);
     }
 
-    if (QtCommon::Frontend::ShowChoice(
-            QtCommon::Frontend::Icon::Warning, tr("Some saves aren't linked to a user"),
+    if (QtCommon::Frontend::Warning(
+            tr("Some saves aren't linked to a user"),
             tr("Lichii found save folders that belong to none of your users:%1<br><br>"
                "<b>They may hold your game progress, so don't delete them.</b> It's safe to leave "
                "them where they are, but games can't find the saves in them.<br><br>"
@@ -412,9 +412,10 @@ void FixProfiles() {
                "place. Then copy the game's folder into your user's folder, but only if there is "
                "no folder for that game yet. The <a "
                "href='https://github.com/zortos293/Lichii/blob/nx2/docs/user/Orphaned.md'>help "
-               "page</a> has the steps.")
+               "page</a> has the steps.<br><br>Open the save folder now?")
                 .arg(qorphaned, qusers),
-            tr("Open save folder"), tr("Not now"), QtCommon::Frontend::ChoiceKind::Outlined)) {
+            QtCommon::Frontend::StandardButton::Yes | QtCommon::Frontend::StandardButton::No) ==
+        QtCommon::Frontend::StandardButton::Yes) {
         QtCommon::Game::OpenSaveFolder();
     }
 }
