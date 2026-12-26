@@ -625,10 +625,10 @@ jobs:
           test -s "$LDAI_OUTPUT"
           ls -la "$LDAI_OUTPUT"
           test -f AppDir/usr/bin/qt.conf
-          mv AppDir lichii
-          ln -s usr/bin/lichii lichii/lichii
-          ln -s usr/bin/eden-cli lichii/eden-cli
-          tar -czf "lichii-${GITHUB_SHA}-${{ matrix.platform }}.tar.gz" lichii
+          mv AppDir lichii-classic
+          ln -s usr/bin/lichii lichii-classic/lichii-classic
+          ln -s usr/bin/eden-cli lichii-classic/eden-cli
+          tar -czf "lichii-${GITHUB_SHA}-${{ matrix.platform }}.tar.gz" lichii-classic
           ls -la "lichii-${GITHUB_SHA}-${{ matrix.platform }}.tar.gz"
           if tar -tzf "lichii-${GITHUB_SHA}-${{ matrix.platform }}.tar.gz" | grep '/libvulkan\.so'; then
             echo "::error::The package bundles the Vulkan loader"
@@ -637,14 +637,14 @@ jobs:
           # Both x86-64 packages must carry fsr4-vk and its licences.
           if [ "$arch" = x86_64 ]; then
             test "$(tar -tzf "lichii-${GITHUB_SHA}-${{ matrix.platform }}.tar.gz" |
-              grep -cFx -e "lichii/usr/lib/$fsr4" -e lichii/usr/share/licenses/fsr4-vk/LICENSE \
-                -e lichii/usr/share/licenses/fsr4-vk/AMD-FidelityFX-SDK-license.md)" = 3
+              grep -cFx -e "lichii-classic/usr/lib/$fsr4" -e lichii-classic/usr/share/licenses/fsr4-vk/LICENSE \
+                -e lichii-classic/usr/share/licenses/fsr4-vk/AMD-FidelityFX-SDK-license.md)" = 3
             extract="$RUNNER_TEMP/appimage-check"
             mkdir -p "$extract"
             (cd "$extract" &&
               "$GITHUB_WORKSPACE/$LDAI_OUTPUT" --appimage-extract "usr/lib/$fsr4" > /dev/null)
-            cmp "$extract/squashfs-root/usr/lib/$fsr4" "lichii/usr/lib/$fsr4"
-            nm -D --defined-only "lichii/usr/lib/$fsr4" | grep -w ffxCreateContext
+            cmp "$extract/squashfs-root/usr/lib/$fsr4" "lichii-classic/usr/lib/$fsr4"
+            nm -D --defined-only "lichii-classic/usr/lib/$fsr4" | grep -w ffxCreateContext
           fi
 
       - name: Package Windows binary
