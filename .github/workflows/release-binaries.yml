@@ -1,4 +1,4 @@
-name: Classic Windows x64 PGO
+name: Classic Release Binaries
 
 on:
   workflow_dispatch:
@@ -42,6 +42,10 @@ jobs:
             runner: windows-2022
             pgo: true
             profile: lichii-windows.profdata
+          - platform: linux-x86_64-pgo
+            runner: ubuntu-24.04
+            pgo: true
+            profile: eglantine.profdata
 
     steps:
       - name: Check out source
@@ -160,7 +164,7 @@ jobs:
       # restore: only nx2 saves and keeps one entry per cache family (docs/CI.md).
       # A new snapshot is saved only when this run downloaded packages the cache lacked.
       - name: Drop superseded apt packages
-        if: startsWith(matrix.platform, 'linux-x86_64') && github.ref == 'refs/heads/nx2'
+        if: startsWith(matrix.platform, 'linux-x86_64') && (github.ref == 'refs/heads/latest' || github.ref == 'refs/heads/nightly' || startsWith(github.ref, 'refs/heads/catch-up/') || startsWith(github.ref, 'refs/heads/backport/'))
         id: apt-trim
         shell: bash
         run: |
@@ -594,7 +598,7 @@ jobs:
           export EXTRA_QT_MODULES=waylandcompositor
           export EXTRA_PLATFORM_PLUGINS='libqwayland-egl.so;libqwayland-generic.so'
           # Embedded in the AppImage metadata; matches the release tag (build-N) plus the commit.
-          export LDAI_VERSION="build-${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}"
+          export LDAI_VERSION="${{ inputs.build_tag || format('classic-{0}', github.run_number) }}-${GITHUB_SHA::7}"
           export LDAI_OUTPUT="lichii-${GITHUB_SHA}-${{ matrix.platform }}.AppImage"
           export OUTPUT="$LDAI_OUTPUT"
           export ARCH="$arch"
@@ -759,3 +763,14 @@ jobs:
           path: build/release/symbols/
           if-no-files-found: error
           retention-days: 90
+
+      - name: Upload Linux binary
+        if: startsWith(matrix.platform, 'linux')
+        uses: actions/upload-artifact@v7
+        with:
+          name: lichii-${{ matrix.platform }}-${{ github.sha }}
+          path: |
+            lichii-${{ github.sha }}-${{ matrix.platform }}.AppImage
+            lichii-${{ github.sha }}-${{ matrix.platform }}.tar.gz
+          if-no-files-found: error
+          retention-days: 7
