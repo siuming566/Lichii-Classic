@@ -12,8 +12,9 @@
 **Lichii-Classic** is an unofficial fork of Lichii for users who prefer the familiar Qt desktop interface, while continuing to incorporate upstream core, rendering and compatibility improvements.
 
 - **Classic desktop interface:** Retains the original game list, menus, tabbed configuration and per-game properties dialogs, themes and status bar.
-- **Side-by-side installation:** Available as `lichii-classic.exe` on Windows, allowing it to coexist with the official `lichii.exe` in the same folder.
 - **Privacy-focused (no tracking or automatic uploads):** Omits telemetry, analytics, automatic crash/bug-report uploads, and background update checks. Optional network features (DLSS/FlyHigh downloads, Discord Rich Presence, Nextendo, artwork search, and multiplayer) are off by default or strictly user-triggered.
+- **Side-by-side installation:** Ships as `lichii-classic.exe` on Windows, and as a standalone AppImage or `lichii-classic/` tarball on Linux, allowing it to coexist alongside official Lichii builds.
+- **Classic enhancements:** Includes Classic-specific quality-of-life additions such as live shutdown stage progress in the closing overlay dialog while keeping up with upstream core, rendering, and compatibility improvements.
 
 | Global Configuration | Per-Game Properties |
 | :---: | :---: |
