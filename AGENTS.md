@@ -116,6 +116,7 @@ Users report game bugs with Lichii logs (`eden_log.txt`, `eden_log.txt.old`). Ea
 | 0100000000001000 | HOME Menu |
 | 0100000000001009 | Mii editor applet |
 | 01008EC006BE2000 | Art of Balance (Switch 1) |
+| 0100755004608000 | Arcade Archives MARIO BROS. (Switch 1) |
 | 0400D1E0237CC000 | Monster Hunter Stories 3: Twisted Reflection |
 | 0100A3D008C5C000 | Pokémon Scarlet (Switch 1) |
 | 010028600EBDA000 | Super Mario 3D World + Bowser's Fury (Switch 1) |
