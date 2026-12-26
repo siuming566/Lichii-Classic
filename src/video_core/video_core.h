@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <memory>
 #include <optional>
 #include "common/common_types.h"
@@ -25,6 +26,11 @@ class GPU;
 namespace VideoCore {
 
 class RendererBase;
+/// Whether Tegra::DmaPusher::ReportBadCommands reports, and the pushers keep what it needs. The
+/// desktop frontend sets it before a game starts, in the builds that record stalls: not in stable
+/// ones.
+inline std::atomic<bool> g_reports_bad_commands{};
+
 void CreateGPU(std::optional<Tegra::GPU>& gpu, Core::Frontend::EmuWindow& emu_window,
                Core::System& system, u64 program_id);
 
