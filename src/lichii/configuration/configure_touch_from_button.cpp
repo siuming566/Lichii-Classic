@@ -383,6 +383,11 @@ void ConfigureTouchFromButton::keyPressEvent(QKeyEvent* event) {
         return QDialog::keyPressEvent(event);
     }
 
+    // Qt has no name for this key. It would be saved as no key, so wait for another one.
+    if (event->key() == 0) {
+        return;
+    }
+
     if (event->key() != Qt::Key_Escape) {
         SetPollingResult(Common::ParamPackage{InputCommon::GenerateKeyboardParam(event->key())},
                          false);
