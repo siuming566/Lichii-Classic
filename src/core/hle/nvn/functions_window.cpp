@@ -609,7 +609,23 @@ PresentPaceInputs PaceInputsFor(Call& c, s32 present_interval) {
                               !Settings::values.mkw_30fps.GetValue();
     const bool fixed_step = process == nullptr || is_mkw;
     const s32 interval = AdaptivePresentInterval(present_interval, mkw_adaptive, video);
-    const u32 cap = Settings::HostFrameRateCap(true);
+    u32 cap = 0;
+    switch (Settings::HostFramePacingMode()) {
+    case Settings::FramePacingMode::Target_30:
+        cap = 30;
+        break;
+    case Settings::FramePacingMode::Target_60:
+        cap = 60;
+        break;
+    case Settings::FramePacingMode::Target_90:
+        cap = 90;
+        break;
+    case Settings::FramePacingMode::Target_120:
+        cap = 120;
+        break;
+    case Settings::FramePacingMode::Target_Auto:
+        break;
+    }
     const bool online = Settings::OnlineSpeedLocked();
     return {
         .present_interval = interval,

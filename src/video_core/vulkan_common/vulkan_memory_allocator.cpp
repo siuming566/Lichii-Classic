@@ -706,7 +706,7 @@ vk::Buffer MemoryAllocator::CreateBuffer(const VkBufferCreateInfo &ci, MemoryUsa
 vk::Buffer MemoryAllocator::CreateBuffer(const VkBufferCreateInfo& ci, MemoryUsage usage,
                                          AllocationKind kind) const {
     vk::Buffer buffer;
-    CheckRefused(AllocateBuffer(ci, usage, 0, buffer, kind), ci.size, usage);
+    vk::Check(AllocateBuffer(ci, usage, 0, buffer, kind));
     return buffer;
 }
 

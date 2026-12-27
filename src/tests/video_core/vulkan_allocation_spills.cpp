@@ -6,7 +6,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "common/literals.h"
-#include "common/memory_numbers.h"
 #include "common/scope_exit.h"
 #include "tests/video_core/vulkan_test_device.h"
 #include "video_core/vulkan_common/vulkan_memory_allocator.h"
