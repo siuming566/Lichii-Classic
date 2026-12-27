@@ -51,6 +51,7 @@ public:
     static void SaveGameValue(const std::string& config_name, const Settings::BasicSetting& setting,
                               const std::string& value);
 
+    static void LoadGameNetworkBlock(u64 title_id, const std::string& filepath);
 protected:
     explicit Config(ConfigType config_type = ConfigType::GlobalConfig);
 
