@@ -2932,6 +2932,10 @@ void MainWindow::BootGame(const QString& filename, Service::AM::FrontendAppletPa
     }
     LOG_INFO(Frontend, "Core load completed: elapsed_ms={}", load_timer.elapsed());
 
+    if (const auto reason = ConfigurationShared::NvnFallbackMessage(); !reason.isEmpty()) {
+        QMessageBox::warning(this, tr("Using Emulated GPU instead"), reason);
+    }
+
     const auto report_program_id = QtCommon::system->GetApplicationProcessProgramID();
     booted_program_id = report_program_id != 0 ? report_program_id : title_id;
     if (Settings::CurrentProgramIsSwitch2() && report_program_id != 0) {

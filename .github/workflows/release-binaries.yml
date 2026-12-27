@@ -603,6 +603,9 @@ jobs:
           export OUTPUT="$LDAI_OUTPUT"
           export ARCH="$arch"
           mkdir -p AppDir/usr/bin AppDir/usr/share/licenses
+          if [ "$arch" = x86_64 ] && [ -d build/release/bin/licenses/vtx-hle ]; then
+            cp -r build/release/bin/licenses/vtx-hle AppDir/usr/share/licenses/
+          fi
           cp build/release/bin/nx2_switches.txt AppDir/usr/bin/
           mkdir -p AppDir/usr/share/lichii
           cp -r build/release/bin/fonts AppDir/usr/share/lichii/
@@ -651,6 +654,9 @@ jobs:
         if: startsWith(matrix.platform, 'windows')
         shell: pwsh
         run: |
+          if (-not (Test-Path build/release/bin/licenses/vtx-hle/NOTICE -PathType Leaf)) {
+            throw 'The VTX-HLE notice is missing'
+          }
           foreach ($file in 'lichii-classic.exe', 'eden-cli.exe', 'flyhigh.dll', 'licenses/flyhigh/LICENSE', 'licenses/flyhigh/NOTICE', 'fonts/OFL.txt', 'fonts/noto_sans_jp.ttf', 'fonts/noto_sans_kr.ttf', 'fonts/noto_sans_sc.ttf', 'fonts/noto_sans_tc.ttf') {
             if (-not (Test-Path "build/release/bin/$file" -PathType Leaf)) {
               throw "build/release/bin/$file was not produced"
