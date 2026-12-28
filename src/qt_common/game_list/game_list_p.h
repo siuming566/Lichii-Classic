@@ -26,6 +26,7 @@
 #include <QString>
 
 #include "common/common_types.h"
+#include "common/fs/fs.h"
 #include "common/fs/path_util.h"
 #include "common/logging.h"
 #include "common/string_util.h"
@@ -410,10 +411,12 @@ public:
             break;
         case GameListItemType::CustomDir: {
             const QString path = QString::fromStdString(game_dir->path);
-            icon_name = QFileInfo::exists(path) ? "folder" : "bad_folder";
+            const std::filesystem::path fs_path{path.toStdU16String()};
+            const bool folder_exists = Common::FS::IsDir(fs_path);
+            icon_name = folder_exists ? "folder" : "bad_folder";
             setData(path, Qt::DisplayRole);
             if (!folder_exists) {
-                setToolTip(Common::FS::ValidatePath(std::filesystem::path{path.toStdU16String()})
+                setToolTip(Common::FS::ValidatePath(fs_path)
                                ? QObject::tr("Cannot read this folder. Check its location and permissions.")
                                : QObject::tr("Path too long. Shorten a folder name or move the folder "
                                              "closer to the root of the drive."));
