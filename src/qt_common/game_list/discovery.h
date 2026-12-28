@@ -9,6 +9,8 @@
 #include <utility>
 #include <vector>
 
+#include "common/fs/host_path.h"
+
 namespace GameListDiscovery {
 
 struct Result {
@@ -20,8 +22,8 @@ struct Result {
 
 inline bool IsExeFS(const std::filesystem::path& path) {
     std::error_code ec;
-    return std::filesystem::is_regular_file(path / "main", ec) &&
-           std::filesystem::is_regular_file(path / "main.npdm", ec);
+    return std::filesystem::is_regular_file(Common::FS::NativePath(path / "main"), ec) &&
+           std::filesystem::is_regular_file(Common::FS::NativePath(path / "main.npdm"), ec);
 }
 
 template <typename Supported, typename Stopped>
@@ -52,14 +54,14 @@ Result Discover(const std::filesystem::path& root, bool deep, Supported supporte
             probe(content / "exefs");
             const auto updates = content / "updates";
             std::error_code ec;
-            if (!fs::is_directory(updates, ec)) {
+            if (!fs::is_directory(Common::FS::NativePath(updates), ec)) {
                 continue;
             }
             watch(updates);
-            for (fs::directory_iterator it{updates, fs::directory_options::skip_permission_denied,
-                                           ec};
+            for (fs::directory_iterator it{Common::FS::NativePath(updates),
+                                           fs::directory_options::skip_permission_denied, ec};
                  !ec && it != fs::directory_iterator{} && !stopped(); it.increment(ec)) {
-                probe(it->path() / "exefs");
+                probe(updates / it->path().filename() / "exefs");
             }
         }
     };
@@ -77,10 +79,11 @@ Result Discover(const std::filesystem::path& root, bool deep, Supported supporte
             probe_layouts(directory);
         }
         std::error_code ec;
-        for (fs::directory_iterator it{directory, fs::directory_options::skip_permission_denied,
-                                       ec};
+        for (fs::directory_iterator it{Common::FS::NativePath(directory),
+                                       fs::directory_options::skip_permission_denied, ec};
              !ec && it != fs::directory_iterator{} && !stopped(); it.increment(ec)) {
             const auto& entry = *it;
+            const auto entry_path = directory / entry.path().filename();
             std::error_code entry_ec;
             if (entry.is_directory(entry_ec)) {
                 if (entry.is_symlink(entry_ec)) {
@@ -95,14 +98,14 @@ Result Discover(const std::filesystem::path& root, bool deep, Supported supporte
                     continue;
                 }
                 if (deep || depth == 0) {
-                    pending.emplace_back(entry.path(), depth + 1);
+                    pending.emplace_back(entry_path, depth + 1);
                 }
             } else if (entry.is_regular_file(entry_ec) && depth == 0 && !deep) {
-                if (supported(entry.path())) {
-                    add_file(entry.path());
+                if (supported(entry_path)) {
+                    add_file(entry_path);
                 }
-            } else if (entry.is_regular_file(entry_ec) && deep && supported(entry.path())) {
-                add_file(entry.path());
+            } else if (entry.is_regular_file(entry_ec) && deep && supported(entry_path)) {
+                add_file(entry_path);
             }
         }
         result.errors += ec ? 1 : 0;

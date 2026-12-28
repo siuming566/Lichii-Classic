@@ -19,6 +19,7 @@
 
 #include "common/fs/fs.h"
 #include "common/fs/fs_util.h"
+#include "common/fs/host_path.h"
 #include "common/fs/path_util.h"
 #include "common/settings.h"
 #include "core/core.h"
@@ -165,7 +166,9 @@ std::optional<u64> LooseDumpFolderSize(const std::string& physical_name,
                                        const std::atomic_bool& stop_requested) {
     namespace fs = std::filesystem;
     std::error_code ec;
-    fs::recursive_directory_iterator it(LooseDumpContentDir(physical_name),
+    const auto root = Common::FS::NativePath(LooseDumpContentDir(physical_name),
+                                              Common::FS::PathUsage::Tree);
+    fs::recursive_directory_iterator it(root,
                                         fs::directory_options::skip_permission_denied, ec);
     u64 total = 0;
     for (; !ec && it != fs::recursive_directory_iterator{}; it.increment(ec)) {
