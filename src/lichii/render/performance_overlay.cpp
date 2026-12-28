@@ -194,6 +194,9 @@ void PerformanceOverlay::updateStats(const Core::PerfStatsResults& results,
     if (const QString& dlss = m_mainWindow->DlssStatusText(); !dlss.isEmpty()) {
         tags << dlss;
     }
+    if (Settings::values.frame_gen.GetValue()) {
+        tags << m_mainWindow->FrameGenStatusText();
+    }
     switch (Settings::values.scaling_filter.GetValue()) {
     case Settings::ScalingFilter::Fsr:
         tags << QStringLiteral("FSR");
