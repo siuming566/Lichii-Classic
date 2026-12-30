@@ -74,6 +74,7 @@ void MultiplayerState::Close() {
             member->Unbind(error_callback_handle);
         }
     }
+    room_join.Close();
     if (host_room) {
         host_room->close();
     }
@@ -240,7 +241,7 @@ static void BringWidgetToFront(QWidget* widget) {
 
 void MultiplayerState::OnViewLobby() {
     if (lobby == nullptr) {
-        lobby = new Lobby(this, game_list_model, announce_multiplayer_session, system);
+        lobby = new Lobby(this, game_list_model, announce_multiplayer_session, system, room_join);
         connect(lobby, &Lobby::SaveConfig, this, &MultiplayerState::OnSaveConfig);
     }
     lobby->RefreshLobby();
@@ -249,14 +250,15 @@ void MultiplayerState::OnViewLobby() {
 
 void MultiplayerState::OnCreateRoom() {
     if (host_room == nullptr) {
-        host_room = new HostRoomWindow(this, game_list_model, announce_multiplayer_session, system);
+        host_room = new HostRoomWindow(this, game_list_model, announce_multiplayer_session, system,
+                                       room_join);
         connect(host_room, &HostRoomWindow::SaveConfig, this, &MultiplayerState::OnSaveConfig);
     }
     BringWidgetToFront(host_room);
 }
 
 bool MultiplayerState::OnCloseRoom() {
-    if (!NetworkMessage::WarnCloseRoom())
+    if (room_join.Busy() || !NetworkMessage::WarnCloseRoom())
         return false;
     if (auto room = Network::GetRoom().lock()) {
         // if you are in a room, leave it
@@ -295,6 +297,9 @@ void MultiplayerState::HideNotification() {
 
 void MultiplayerState::OnOpenNetworkRoom() {
     if (auto member = Network::GetRoomMember().lock()) {
+        if (room_join.Busy() && member->GetState() == Network::RoomMember::State::Joining) {
+            return;
+        }
         if (member->IsConnected()) {
             if (client_room == nullptr) {
                 client_room = new ClientRoomWindow(this);
@@ -312,7 +317,7 @@ void MultiplayerState::OnOpenNetworkRoom() {
 
 void MultiplayerState::OnDirectConnectToRoom() {
     if (direct_connect == nullptr) {
-        direct_connect = new DirectConnectWindow(system, this);
+        direct_connect = new DirectConnectWindow(system, room_join, this);
         connect(direct_connect, &DirectConnectWindow::SaveConfig, this,
                 &MultiplayerState::OnSaveConfig);
     }

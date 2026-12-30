@@ -240,6 +240,7 @@ add_executable(lichii
     multiplayer/moderation_dialog.cpp
     multiplayer/moderation_dialog.h
     multiplayer/moderation_dialog.ui
+    multiplayer/room_join.h
     multiplayer/state.cpp
     multiplayer/state.h
     multiplayer/validation.h

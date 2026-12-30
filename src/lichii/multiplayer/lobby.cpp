@@ -28,13 +28,12 @@
 #endif
 
 Lobby::Lobby(QWidget* parent, QStandardItemModel* list,
-             std::shared_ptr<Core::AnnounceMultiplayerSession> session, Core::System& system_)
+             std::shared_ptr<Core::AnnounceMultiplayerSession> session, Core::System& system_,
+             Multiplayer::RoomJoin& room_join_)
     : QDialog(parent, Qt::WindowTitleHint | Qt::WindowCloseButtonHint | Qt::WindowSystemMenuHint),
-      ui(std::make_unique<Ui::Lobby>()), announce_multiplayer_session(session), system{system_} {
+      ui(std::make_unique<Ui::Lobby>()), announce_multiplayer_session(session),
+      room_join{room_join_}, system{system_} {
     ui->setupUi(this);
-
-    // setup the watcher for background connections
-    watcher = new QFutureWatcher<void>;
 
     model = new QStandardItemModel(ui->room_list);
 
@@ -130,6 +129,9 @@ void Lobby::OnExpandRoom(const QModelIndex& index) {
 }
 
 void Lobby::OnJoinRoom(const QModelIndex& source) {
+    if (room_join.Busy()) {
+        return;
+    }
     if (!Network::GetSelectedNetworkInterface()) {
         NetworkMessage::ErrorManager::ShowError(
             NetworkMessage::ErrorManager::NO_INTERFACE_SELECTED);
@@ -180,7 +182,7 @@ void Lobby::OnJoinRoom(const QModelIndex& source) {
         proxy->data(connection_index, LobbyItemHost::HostVerifyUIDRole).toString().toStdString();
 
     // attempt to connect in a different thread
-    QFuture<void> f = QtConcurrent::run([nickname, ip, port, password, verify_uid] {
+    auto join = [nickname, ip, port, password, verify_uid](QPromise<void>& promise) {
         std::string token;
 #ifdef ENABLE_WEB_SERVICE
         if (!Settings::values.eden_username.GetValue().empty() &&
@@ -196,14 +198,17 @@ void Lobby::OnJoinRoom(const QModelIndex& source) {
             }
         }
 #endif
+        if (promise.isCanceled()) {
+            return;
+        }
         if (auto room_member = Network::GetRoomMember().lock()) {
             room_member->Join(nickname, ip.c_str(), port, 0, Network::NoPreferredIP, password,
                               token);
         }
-    });
-    watcher->setFuture(f);
-
-    // TODO(jroweboy): disable widgets and display a connecting while we wait
+    };
+    if (!room_join.Start(std::move(join))) {
+        return;
+    }
 
     // Save settings
     UISettings::values.multiplayer_nickname = ui->nickname->text().toStdString();
