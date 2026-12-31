@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <exception>
+#include <new>
 #include <thread>
 #include <vector>
 
@@ -23,9 +24,6 @@ double Ms(u64 ns) {
     return static_cast<double>(ns) / 1'000'000.0;
 }
 
-bool IsTransientAllocationFailure(VkResult result) noexcept {
-    return result == VK_ERROR_OUT_OF_HOST_MEMORY || result == VK_ERROR_OUT_OF_DEVICE_MEMORY;
-}
 
 constexpr std::array<const char*, static_cast<size_t>(GplPart::Count)> PART_NAMES{
     "pre-rasterization",
@@ -64,21 +62,25 @@ std::shared_ptr<const GplLibrary> GraphicsPipelineLibraryCache::GetOrCreate(
     }
     const auto begin = std::chrono::steady_clock::now();
     std::shared_ptr<const GplLibrary> library;
-    bool is_device_lost = false;
-    bool is_transient_oom = false;
+    bool retryable_failure = false;
+    bool device_lost = false;
     try {
         library = std::make_shared<const GplLibrary>(build());
         if (!library->pipeline) {
             library.reset();
         }
     } catch (const vk::Exception& exception) {
-        is_device_lost = exception.GetResult() == VK_ERROR_DEVICE_LOST;
-        is_transient_oom = IsTransientAllocationFailure(exception.GetResult());
+        if (exception.GetResult() == VK_ERROR_DEVICE_LOST) {
+            device_lost = true;
+        } else if (exception.GetResult() == VK_ERROR_OUT_OF_HOST_MEMORY ||
+                   exception.GetResult() == VK_ERROR_OUT_OF_DEVICE_MEMORY) {
+            retryable_failure = true;
+        }
         LOG_ERROR(Render_Vulkan, "GPL {} library {:016x} failed: {}", PART_NAMES[index], name,
                   exception.what());
         library.reset();
     } catch (const std::bad_alloc& exception) {
-        is_transient_oom = true;
+        retryable_failure = true;
         LOG_ERROR(Render_Vulkan, "GPL {} library {:016x} failed: {}", PART_NAMES[index], name,
                   exception.what());
         library.reset();
@@ -104,21 +106,21 @@ std::shared_ptr<const GplLibrary> GraphicsPipelineLibraryCache::GetOrCreate(
         }
     } else {
         failed[index].fetch_add(1, std::memory_order_relaxed);
-    }
-    if (is_transient_oom) {
-        std::scoped_lock lock{mutex};
-        if (const auto it = entries.find(key); it != entries.end() && it->second == entry) {
-            entries.erase(it);
+        if (retryable_failure) {
+            std::scoped_lock map_lock{mutex};
+            if (const auto it = entries.find(key); it != entries.end() && it->second == entry) {
+                entries.erase(it);
+            }
         }
     }
     {
         std::scoped_lock lock{entry->mutex};
         entry->library = library;
-        entry->device_lost = is_device_lost;
+        entry->device_lost = device_lost;
         entry->done = true;
     }
     entry->condition.notify_all();
-    if (is_device_lost) {
+    if (device_lost) {
         throw vk::Exception{VK_ERROR_DEVICE_LOST};
     }
     return library;

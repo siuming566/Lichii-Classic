@@ -541,6 +541,7 @@ add_executable(tests
     video_core/detached_graphics_environment.cpp
     video_core/graphics_pipeline_library_policy.cpp
     video_core/pipeline_pool_test.cpp
+    video_core/spirv_inline_control.cpp
     video_core/push_descriptor_policy.cpp
     video_core/shader_invalidation.cpp
     video_core/descriptor_table.cpp

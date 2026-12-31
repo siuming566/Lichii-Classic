@@ -95,7 +95,6 @@ public:
 
     /// Destroys all cached libraries in parallel and clears the cache.
     size_t Clear(const std::function<void()>& on_progress = {});
-
     [[nodiscard]] u32 WaitCount(GplPart part) const noexcept {
         return waited[static_cast<size_t>(part)].load(std::memory_order_acquire);
     }
