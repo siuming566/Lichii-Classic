@@ -10,6 +10,7 @@
 #include <vector>
 #include <QDialog>
 #include <QHash>
+#include "common/settings.h"
 #include "configuration/shared_widget.h"
 #include "qt_common/config/shared_translation.h"
 #include "qt_common/util/vk.h"
@@ -83,6 +84,7 @@ private:
     void UpdateVisibleTabs();
     void PopulateSelectionList();
 
+    Settings::ConfiguringGlobalScope configuring_global_scope{true};
     std::unique_ptr<Ui::ConfigureDialog> ui;
     HotkeyRegistry& registry;
 

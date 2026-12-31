@@ -5412,7 +5412,6 @@ bool MainWindow::OpenModStore(QWidget* parent, u64 initial_title_id, const std::
 }
 
 void MainWindow::OpenPerGameConfiguration(u64 title_id, const std::string& file_name) {
-    Settings::SetConfiguringGlobal(false);
     ConfigurePerGame dialog(this, title_id, file_name, vk_device_records, *QtCommon::system);
     dialog.LoadFromFile(Core::GetGameFileFromPath(QtCommon::vfs, file_name));
     // Artwork saved here wins over a SteamGridDB lookup still running for the game.

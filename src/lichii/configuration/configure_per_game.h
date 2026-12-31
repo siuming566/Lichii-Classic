@@ -18,6 +18,7 @@
 #include <QList>
 #include <QPixmap>
 #include <QSet>
+#include "common/settings.h"
 #include "configuration/shared_widget.h"
 #include "core/file_sys/vfs/vfs_types.h"
 #include "frontend_common/config.h"
@@ -112,6 +113,7 @@ private:
         std::string error;
     };
 
+    Settings::ConfiguringGlobalScope configuring_global_scope{false};
     std::unique_ptr<Ui::ConfigurePerGame> ui;
     FileSys::VirtualFile file;
     std::filesystem::path file_path;

@@ -74,8 +74,6 @@ ConfigureDialog::ConfigureDialog(QWidget* parent, HotkeyRegistry& registry_,
       profile_tab{std::make_unique<ConfigureProfileManager>(system_, this)},
       system_tab{std::make_unique<ConfigureSystem>(system_, nullptr, *builder, this)},
       web_tab{std::make_unique<ConfigureWeb>(this)} {
-    Settings::SetConfiguringGlobal(true);
-
     ui->setupUi(this);
 
     ui->tabWidget->addTab(applets_tab.get(), tr("Applets"));
