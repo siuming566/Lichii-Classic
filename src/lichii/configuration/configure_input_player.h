@@ -26,6 +26,7 @@ class QString;
 class QTimer;
 class QWidget;
 
+class ConfigureInputAdvanced;
 class InputProfiles;
 
 namespace InputCommon {
@@ -83,6 +84,7 @@ public:
 
     /// Updates the list of controller profiles.
     void UpdateInputProfiles();
+    void BindMousePanning(const ConfigureInputAdvanced& advanced);
 
     /// Restore all buttons to their default values.
     void RestoreDefaults();

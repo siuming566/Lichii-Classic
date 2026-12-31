@@ -25,6 +25,7 @@
 #include "qt_common/config/qt_config.h"
 #include "ui_configure_input_player.h"
 #include "lichii/bootmanager.h"
+#include "lichii/configuration/configure_input_advanced.h"
 #include "lichii/configuration/configure_input_player.h"
 #include "lichii/configuration/configure_input_player_widget.h"
 #include "lichii/configuration/configure_mouse_panning.h"
@@ -762,18 +763,7 @@ ConfigureInputPlayer::ConfigureInputPlayer(QWidget* parent, std::size_t player_i
         });
     }
 
-    if (player_index_ == 0) {
-        connect(ui->mousePanningButton, &QPushButton::clicked, [this, input_subsystem_] {
-            const auto right_stick_param =
-                emulated_controller->GetStickParam(Settings::NativeAnalog::RStick);
-            ConfigureMousePanning dialog(this, input_subsystem_,
-                                         right_stick_param.Get("deadzone", 0.0f),
-                                         right_stick_param.Get("range", 1.0f));
-            if (dialog.exec() == QDialog::Accepted) {
-                dialog.ApplyConfiguration();
-            }
-        });
-    } else {
+    if (player_index_ != 0) {
         ui->mousePanningWidget->hide();
     }
 
@@ -932,6 +922,15 @@ void ConfigureInputPlayer::RestoreConfiguration() {
         return;
     }
     emulated_controller->RestoreConfig();
+}
+
+void ConfigureInputPlayer::BindMousePanning(const ConfigureInputAdvanced& advanced) {
+    connect(ui->mousePanningButton, &QPushButton::clicked, &advanced, [this, &advanced] {
+        const auto stick = emulated_controller->GetStickParam(Settings::NativeAnalog::RStick);
+        ConfigureMousePanning dialog(this, advanced.IsMouseEnabled(), stick.Get("deadzone", 0.0f),
+                                     stick.Get("range", 1.0f));
+        dialog.exec();
+    });
 }
 
 void ConfigureInputPlayer::showEvent(QShowEvent* event) {

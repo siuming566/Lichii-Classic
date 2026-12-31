@@ -7,10 +7,9 @@
 #include "ui_configure_mouse_panning.h"
 #include "lichii/configuration/configure_mouse_panning.h"
 
-ConfigureMousePanning::ConfigureMousePanning(QWidget* parent,
-                                             InputCommon::InputSubsystem* input_subsystem_,
+ConfigureMousePanning::ConfigureMousePanning(QWidget* parent, bool mouse_enabled_,
                                              float right_stick_deadzone, float right_stick_range)
-    : QDialog(parent), input_subsystem{input_subsystem_},
+    : QDialog(parent), mouse_enabled{mouse_enabled_},
       ui(std::make_unique<Ui::ConfigureMousePanning>()) {
     ui->setupUi(this);
     SetConfiguration(right_stick_deadzone, right_stick_range);
@@ -44,7 +43,7 @@ void ConfigureMousePanning::SetConfiguration(float right_stick_deadzone, float r
                 .arg(right_stick_deadzone_str, right_stick_range_str));
     }
 
-    if (Settings::values.mouse_enabled) {
+    if (mouse_enabled) {
         ui->warning_label->setText(
             tr("Emulated mouse is enabled. This is incompatible with mouse panning."));
     }
@@ -76,7 +75,7 @@ void ConfigureMousePanning::ApplyConfiguration() {
     Settings::values.mouse_panning_decay_strength = static_cast<float>(ui->decay_strength->value());
     Settings::values.mouse_panning_min_decay = static_cast<float>(ui->min_decay->value());
 
-    if (Settings::values.mouse_enabled && Settings::values.mouse_panning) {
+    if (mouse_enabled && Settings::values.mouse_panning) {
         Settings::values.mouse_panning = false;
         QMessageBox::critical(
             this, tr("Emulated mouse is enabled"),
