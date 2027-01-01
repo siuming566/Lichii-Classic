@@ -589,7 +589,8 @@ vk::Image MemoryAllocator::TryCreateDeviceLocalImage(const VkImageCreateInfo& ci
     const VkResult result =
         vmaCreateImage(allocator, &ci, &alloc_ci, &handle, &allocation, &alloc_info);
     if (result != VK_SUCCESS) {
-        if (!vk::IsMemoryError(result) && result != VK_ERROR_FEATURE_NOT_PRESENT) {
+        if (result != VK_ERROR_OUT_OF_HOST_MEMORY && result != VK_ERROR_OUT_OF_DEVICE_MEMORY &&
+            result != VK_ERROR_FEATURE_NOT_PRESENT) {
             vk::Check(result);
         }
         return {};
